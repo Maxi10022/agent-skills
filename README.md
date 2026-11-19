@@ -62,6 +62,19 @@ Claude Code adds its own commit instructions to every session ("a concise 1-2 se
 `git log`), which compete with `git-commit`. Turn them off with `"includeGitInstructions": false` in
 `~/.claude/settings.json`; that also drops the git status snapshot at the start of a session.
 
+### agent-orchestration
+
+One skill for builds too long for one agent's context. It comes out of a four-day build with sub-agents (about 40
+slices, 430 commits, production live throughout), where every review round found real defects and plain files
+carried the work through context summaries, an IDE crash and two pauses.
+
+| Skill | What it teaches | Reach for it when |
+|---|---|---|
+| [long-horizon-delegation](plugins/agent-orchestration/skills/long-horizon-delegation/SKILL.md) | an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, written rulings on every finding, a ledger (request, plans, slice table, decisions, resume notes, release checklist, hand-off lists) that outlives the context, agent definitions that carry the standing rules, safe defaults instead of blocking questions, memory limits on a shared machine, a live smoke before the handover | building something large autonomously or with sub-agents, over many hours or sessions, or resuming such work after a pause |
+
+The skill is tool-agnostic Markdown; its examples name Claude Code's agent definitions (`.claude/agents/`) and use a
+fictional bookshop build.
+
 ## Install
 
 Pick one way per agent. Installing the same skill twice, say as a plugin and as a copied folder, gives the agent two
@@ -76,6 +89,7 @@ In a Claude Code session:
 /plugin install dotnet-coding@maxi10022
 /plugin install dotnet-testing@maxi10022
 /plugin install git-workflow@maxi10022
+/plugin install agent-orchestration@maxi10022
 ```
 
 The first line registers this repository as a plugin marketplace named `maxi10022`; the others install plugins

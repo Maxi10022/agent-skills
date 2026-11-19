@@ -26,6 +26,13 @@
       "description": "Git for agents: short past-tense commit messages, commits that hold only their own work, and worktrees that are removed once their work is on main",
       "category": "development",
       "tags": ["git", "commit", "commit-message", "worktree", "branch"]
+    },
+    {
+      "name": "agent-orchestration",
+      "source": "./plugins/agent-orchestration",
+      "description": "Long builds with sub-agents: an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, and a ledger of plain files that outlives context summaries and pauses",
+      "category": "development",
+      "tags": ["agents", "sub-agents", "orchestration", "delegation", "code-review", "long-running"]
     }
   ]
 }
