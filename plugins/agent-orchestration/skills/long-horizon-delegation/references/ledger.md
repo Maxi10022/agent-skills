@@ -6,7 +6,11 @@ and a redesigned dashboard. Keep the files in one folder per initiative, plus th
 ```
 plans/
   master-sequence.md          the ordered slices of every running initiative
-  RESUME.md                   what to check first, and the latest state
+  RESUME.md                   what to check first, how a session runs and ends, and the latest state
+  STATE                       one word for the outer loop: continue, owner or done
+  owner-calls.md              what only the user can do (push, deploy, credentials), ready for their go
+  reports/<slice>.md          each worker's full report
+  progress/<slice>.md         where an unfinished worker handed back
   release-checklist.md        what the user does to ship the release main now holds
   storefront-diff-list.md     changes the storefront repository needs (one file per repository you may not edit)
   checkout/

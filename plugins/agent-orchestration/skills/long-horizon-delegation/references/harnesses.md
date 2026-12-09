@@ -20,6 +20,37 @@ documented", the harness may still have it; check its docs before relying on the
 In every harness, an agent without a model falls back to something you did not choose. Name it, in the definition
 or in the harness's sub-agent default, so helpers launched deep in a run are pinned too.
 
+## Definitions in Codex and OpenCode
+
+The builder from [briefs.md](briefs.md) in the other two harnesses; the instructions are the same text.
+
+Codex, `.codex/agents/builder.toml`:
+
+```toml
+name = "builder"
+description = "Builds one planned slice of the bookshop app and reports with evidence. Not for review."
+model = "<mid-tier model>"
+model_reasoning_effort = "medium"
+developer_instructions = """
+<how a slice runs, the binding rules, the token rules block, the report>
+"""
+```
+
+OpenCode, `.opencode/agents/builder.md`:
+
+```markdown
+---
+description: Builds one planned slice of the bookshop app and reports with evidence. Not for review.
+mode: subagent
+model: <provider>/<mid-tier model>#medium
+steps: 250
+---
+
+<how a slice runs, the binding rules, the token rules block, the report>
+```
+
+These two were written from the harnesses' documentation, not run as real agent files.
+
 ## Skills and instructions
 
 | | Claude Code | Codex | OpenCode |

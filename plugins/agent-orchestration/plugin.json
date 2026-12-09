@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-orchestration",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Long builds with sub-agents: an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, a ledger of plain files that outlives context summaries and pauses, and unattended, token-lean runs on any harness",
   "author": {
     "name": "Maxi10022",

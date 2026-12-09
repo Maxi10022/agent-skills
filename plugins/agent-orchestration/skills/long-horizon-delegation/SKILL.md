@@ -1,6 +1,6 @@
 ---
 name: long-horizon-delegation
-description: Run a build that outlasts one context window by orchestrating sub-agents - one builder at a time on the shared working tree, a read-only reviewer of each finished slice beside the next builder, a written ruling on every finding, and a ledger of plain files (the request verbatim, plans, an ordered slice table, decisions, resume notes, a release checklist, hand-off lists for other repositories) that survives context summaries and pauses. Covers cutting work into slices, agent definitions that carry the standing rules, briefs, verifying a hand-back before trusting it, safe defaults instead of blocking questions, resource limits on a shared machine, and a live smoke test before the handover. Use this whenever you are asked to build something large autonomously, with sub-agents or over many sessions, to orchestrate builders and reviewers, or to resume such work after a pause or a summary. Not for a change one agent can finish and verify in one sitting, nor for a one-off fan-out of research questions.
+description: Run a build that outlasts one context window by orchestrating sub-agents, unattended and with few tokens, on any harness with sub-agents and a headless mode (Claude Code, Codex, OpenCode) - an orchestrator that never builds or reads code, one builder at a time, a read-only reviewer beside the next builder, written rulings on every finding, and a ledger of plain files that survives summaries and restarts. Covers an outer loop that restarts the orchestrator per phase without a human, a model tier per role, agent definitions that pin model, effort and token rules, short worker runs, output cut at the source, briefs, verifying hand-backs, safe defaults instead of questions and a live smoke. Use this whenever you build something large autonomously, with sub-agents or over many sessions, brief or work as a builder or reviewer, resume such work, or when usage limits run out too fast. Not for a change one agent finishes in one sitting, nor a one-off fan-out of research questions.
 ---
 
 # Long-horizon delegation
@@ -8,12 +8,20 @@ description: Run a build that outlasts one context window by orchestrating sub-a
 A build of weeks of work (dozens of slices, hundreds of commits) does not fit in one agent's context, and an agent
 that builds and reviews its own work misses what a fresh reader catches. This skill splits the work into an
 orchestrator that never builds, builders that each finish one slice, and reviewers that read each slice cold while
-the next one is built. Everything the orchestrator knows that matters is written to files, because the context will
-be summarised, sessions will pause, and agents start knowing only their brief.
+the next one is built. Everything that matters is written to files, so sessions can end at any time: the build runs
+for hours without the user, restarting itself from its ledger.
 
-The method comes from one such build: about 40 slices, 430 commits and 4,000 tests over four days, with production
-live throughout. Every review round found real defects; the ledger carried the work through repeated context
-summaries, an IDE crash and two pauses. [references/lessons.md](references/lessons.md) lists what went wrong and the rule each mistake produced.
+Every agent re-sends its whole context on every call, so the tokens a run processes are about
+`calls × mean context + new tokens + output`. A run twice as long processes more than twice as much. Most rules below
+exist to keep calls few and contexts small: short workers, a thin orchestrator restarted per phase, less read and
+printed.
+
+The method comes from two runs of real builds. The first (about 40 slices, 430 commits, four days) proved the roles
+and the ledger; every review round found real defects. The second measured tokens: the same build before and after
+the token rules, 37.0M tokens per landed slice before and 12.5M after, the orchestrator's mean context down from 368k
+to 98k, no loss in review findings. Its one big loss was a human pasting each restart, which is why restarts now run
+through a loop. [references/lessons.md](references/lessons.md) lists what went wrong and the rule each mistake
+produced. File locations, keys and commands per harness: [references/harnesses.md](references/harnesses.md).
 
 ## When it pays off
 
@@ -22,42 +30,78 @@ summaries, an IDE crash and two pauses. [references/lessons.md](references/lesso
 - The user wants autonomy: decisions taken and recorded, not asked one at a time.
 
 For a change one agent can build and verify in an hour, skip all of this. For parallel research questions, spawn
-agents directly; this skill is about building.
+agents directly.
 
-## Roles
+## Roles and models
 
-| Role | Does | Never |
-|---|---|---|
-| Orchestrator (you) | plans, briefs, verifies hand-backs, rules on findings, keeps the ledger, talks to the user | builds a slice itself (a one-line fix after a smoke test is the exception) |
-| Builder | one slice: code, tests, app check, commits, a report with evidence | works beside another builder |
-| Reviewer | reads one finished range cold and ranks findings with failure scenarios | edits, builds or runs anything |
+| Role | Does | Never | Model tier, effort |
+|---|---|---|---|
+| Orchestrator | plans, briefs, verifies hand-backs, rules on findings, keeps the ledger | builds, or reads code, diffs or logs | strongest, medium |
+| Builder | one slice: code, tests, app check, commits, a short report | works beside another builder | mid, medium; strongest for security, concurrency, stored data shapes, protocols, migrations |
+| Reviewer | reads one finished range cold, ranks findings with failure scenarios | edits, builds or runs anything | mid, medium; strongest for hard slices |
+| Sweeper, searcher | an exact mechanical recipe; locations as `path:line` | decides anything | small, low |
+
+In Claude terms the tiers are Opus, Sonnet and Haiku. A mid-tier builder costs about half per token; a mid-tier
+review cost 30% of a strong one and missed nothing a later strong review found.
+
+**Escalate only the defect.** When a review finds a high-severity defect, a strong-model fix gets that item and its
+test; the other accepted items go to the next mid-tier builder. One strong fix run that took a whole 30-item batch
+for one one-line defect used a quarter of all builder tokens.
 
 The loop, one slice after another:
 
 ```
 builder N ──► hand-back ──► verify, update ledger ──┬──► reviewer of N  (read-only)
                                                     └──► builder N+1    (beside it)
-reviewer's findings ──► rulings in decisions.md ──► accepted fixes sent to builder N+1, done first
+reviewer's findings ──► rulings in decisions.md ──► accepted fixes go to builder N+1, done first
 ```
 
 **One builder at a time,** because builders share the working tree, the branch, the test database and the
-machine's memory; two of them interleave commits and make each other's test runs fail. The reviewer runs beside
-the next builder because it only reads, so a review costs no wall-clock time. **The next builder does the
-accepted fixes first,** at its next clean commit point, so defects never pile up behind new features.
+machine's memory; two of them interleave commits and break each other's test runs. Two run side by side only when
+they share nothing: separate worktrees, databases and enough memory. The reviewer runs beside the next builder
+because it only reads. **The next builder does the accepted fixes first,** so defects never pile up behind new features.
+
+## An unattended run
+
+```
+outer loop (shell script)  ──►  orchestrator session: one phase, then exits
+        ▲                             │  reads the ledger, briefs workers, verifies, rules, writes the ledger
+        └──── reads ledger/STATE ◄────┘
+```
+
+- **Every session is disposable.** After a summary or a restart, the files are the truth and memory of the
+  conversation is not.
+- **The orchestrator ends its own session** at a phase boundary, or after about 90 of its own calls (about 150k
+  context): it brings `RESUME.md` up to date, writes `continue` to `STATE` and exits. A fresh session starts near 40k
+  and needs a few calls of warm-up; the old one would pay 150k and more on every further call.
+- **A loop restarts it.** A script runs the harness headless with a prompt that points to `RESUME.md`, waits, and
+  reads `STATE`: `continue` starts the next session, `owner` and `done` stop. Each session has a timeout, the loop a
+  session cap. Start it from a terminal, never from inside an agent. The loop and the headless command per harness:
+  [references/harnesses.md](references/harnesses.md#the-outer-loop).
+- **In a headless session, launch workers so the call waits for them;** the session ends with the orchestrator's
+  turn. A reviewer of N and the builder of N+1 go out in one message and run side by side.
+- **Dry-run one slice through the loop** before leaving it alone: one session that launches a worker, verifies,
+  writes the ledger and exits shows the permissions and the hand-over work.
+
+Without the loop (the user present, a harness without a headless mode), the same rule holds: at a phase boundary,
+update the ledger and ask the user to start a fresh session with the resume prompt.
 
 ## The ledger
 
 Keep these files outside the context, in a folder the user can read (a private plans folder, not the repository,
-when they hold the user's decisions). Update them after every hand-back, before launching the next agents: after a
-summary, the files are the truth and your memory of the conversation is not.
+when they hold the user's decisions). Update them after every hand-back, before launching the next agents.
 
 | File | Why it exists |
 |---|---|
 | `request.md` | the user's words verbatim; summaries paraphrase, and a paraphrase drifts |
 | `plan-*.md` | what builders follow, with numbered sections so a brief can point instead of paste |
-| `master-sequence.md` | the ordered slices and a status column (landed commits, test totals, review outcome): where you are at a glance |
+| `master-sequence.md` | the ordered slices, the model each ran on, and a status column (landed commits, tests, review outcome) |
 | `decisions.md` | the user's answers and every ruling on every review, so no question is asked twice and no fix is lost |
-| `RESUME.md` | what to check first after a pause, and a "Latest state" list: landed, running, next |
+| `RESUME.md` | what to check first, how a session runs and ends, and a "Latest state" list: landed, running, next |
+| `STATE` | one word for the loop: `continue`, `owner` or `done` |
+| `owner-calls.md` | what only the owner can do (push, deploy, money, credentials), with what is ready and what follows the go |
+| `reports/<slice>.md` | a worker's full report; the orchestrator opens only the part a ruling needs |
+| `progress/<slice>.md` | where an unfinished worker handed back; a fresh worker continues from it |
 | release checklist | what the user must do to ship: settings, read-only checks, data migrations, open calls with the default taken |
 | hand-off list | changes another repository needs that you may not make, each with your side of the contract |
 
@@ -68,92 +112,116 @@ Formats and examples: [references/ledger.md](references/ledger.md).
 - A slice lands on its own: it builds, its tests pass, and the app still works with only it applied.
 - Order by dependency: domain and storage first, then the commands, then the pages that read them, then the
   dashboards that count them. A slice that waits on the user (another repository, a credential) goes last.
-- Size a slice to one builder's context: one feature or one page, with its tests. A builder that runs out of context
-  mid-slice leaves half-done work that the next one must untangle.
-- Fold review fixes into the front of the next slice instead of separate fix slices; each fix batch is still
-  reviewed, by the reviewer of the slice it rode in.
+- **Size a slice to about 100 worker calls.** A worker starts near 36k and adds about 1.5k per call: one 200-call run
+  processes about 38M tokens, two 100-call runs about 23M. A slice past about 25 changed files or two subsystems is
+  two slices.
+- Fold review fixes into the front of the next slice instead of separate fix slices; each fix batch is reviewed by
+  the reviewer of the slice it rode in.
 - End with a live smoke test against the real sandboxes of every external service, then the release handover.
 
 ## Agent definitions and briefs
 
-Put the standing rules in agent definitions (in Claude Code, `.claude/agents/<name>.md`), so they reach every
-builder and reviewer exactly, and a brief carries only its slice. Standing rules are the ones that never change
-between slices: resource limits, commit rules, data-safety rules, sandboxes, what is off limits, the report format.
-Templates for both definitions and all briefs: [references/briefs.md](references/briefs.md).
+**Standing rules live in agent definitions,** so they reach every worker exactly. A rule that reaches workers only
+through briefs ("load the skill, follow block X") half fails: in the measured run 2 of 10 builders read the block,
+read-only reviewers could not load skills at all, and helper agents whose definitions named no model inherited the
+strongest one and took 20% of the bill.
 
-A builder brief holds the goal, the spec sections to read (with line hints), the order of the parts, where the risk
-is, the user's open calls that touch it and what the app check must show. A reviewer brief holds the range, the specs
-and rulings to check against, the builder's own claims to verify, and a "look hardest at" list. **Never give a
-reviewer your conclusion:** it comes back confirmed. Point it at the code and say where you are worried.
+- Every definition, helpers included, names its **model, reasoning effort, tools and a turn cap** where the harness
+  has those keys, and carries the token rules (below) in its own instructions. Set effort explicitly; defaults
+  differ by model and harness.
+- Standing rules are the ones that never change between slices: resource limits, commit rules, data safety,
+  sandboxes, what is off limits, the report format.
+- **A brief carries only its slice and points, never pastes:** the goal, the plan sections with line hints, the order
+  of the parts, where the risk is, the user's open calls that touch it, what the app check must show, and the model
+  when it differs from the definition.
+- A reviewer brief holds the range, the specs and rulings to check against, the builder's claims to verify, and a
+  "look hardest at" list. **Never give a reviewer your conclusion:** it comes back confirmed.
+
+Definitions, the token rules block and every brief: [references/briefs.md](references/briefs.md).
+
+## Worker runs
+
+- **Hand back unfinished at a checkpoint.** Workers cannot see their context size, so they count calls. Past about
+  120 calls, or when the slice is bigger than its brief, a worker commits what is green, writes `progress/<slice>.md`
+  (done, next, open points, the files that matter with line ranges) and returns. A fresh worker continues from it. A
+  finished slice writes no progress file.
+- **The turn cap is a backstop,** well above the checkpoint (about 250): a worker cut off mid-edit leaves half-done
+  work.
+- **Never continue a finished worker for a fix.** Resuming it re-reads its whole context to change ten lines. The fix
+  goes to the next builder as its first step, or to a fresh small worker with the ruling.
+- **The final message is at most 15 lines**: outcome, commits, test totals, deviations, risks. The full report goes
+  to `reports/<slice>.md`. A reviewer without write tools returns its findings in the message, three lines each.
+
+## Read less, print less
+
+Everything an agent reads stays in its context and is re-read on every later call: a 25,000-character file printed
+at call 20 of 200 is read again 180 times. These rules go into every worker definition.
+
+- **Find, then read a range:** search for the line, then 40-80 lines around it; never a whole file over 150 lines.
+- **Diffs by stat first,** then one file's diff, or part of it.
+- **Filter command output at the source:** errors, failing test names and the summary line
+  (`dotnet build -v q -clp:ErrorsOnly 2>&1 | tail -30`). Write a full log to a file and search it instead of
+  rerunning.
+- **No long inline scripts;** a script used twice goes in a file. **No re-reading** of the brief, a file just edited,
+  or output already seen.
+- **Affected tests while working,** the full suite at the end. A long wait also expires the prompt cache, and the
+  next call writes the whole context again.
 
 ## After every hand-back
 
-A report is a claim. Before you build on it:
+A report is a claim. The orchestrator checks it with commands whose output is a few lines (exit codes, counts,
+`git status --short | wc -l`, a test summary line), never by reading code, diffs or logs.
 
-1. **Check the state yourself:** free memory, leftover processes and containers, a clean working tree, the new
-   commits and their subject lengths. A builder that says "cleaned up" can have left a host running.
-2. **Verify one claim a decision rests on.** One grep often settles it: "neither handler retries", "the other
-   repository caches by these keys". A finding you rule on unverified becomes a fix that does nothing.
-3. **Update the ledger:** the slice's row, RESUME's latest state, new items for the release checklist, verified
-   facts for memory.
-4. **Rule on the findings** in `decisions.md` and send the accepted ones to the running builder.
-5. **Tell the user** in plain words what changed for them, what needs their decision, and what was not checked.
-6. **Launch the next pair** (reviewer of this slice, builder of the next) in one go.
+1. **Check the state:** free memory, leftover processes and containers, a clean working tree, the new commits. A
+   builder that says "cleaned up" can have left a host running.
+2. **Verify one claim a decision rests on.** One grep often settles it. A finding ruled on unverified becomes a fix
+   that does nothing.
+3. **Update the ledger:** the slice's row with its model, RESUME's latest state, the release checklist, facts for
+   memory.
+4. **Rule on the findings** in `decisions.md`: accept with the fix and the test that proves it, reject with the
+   reason, or take an owner call's safe default and list it.
+5. **Launch the next pair** (reviewer of this slice, builder of the next) in one go.
 
 A notification that an agent "is waiting on its own background work" means it is not done. Wait for its report;
-never read its transcript or poll its output, and never report a result you have not received.
-
-## Ruling on findings
-
-- **Accept** with the fix stated precisely enough to do without the review, plus the test that proves it.
-- **Reject** with the reason (the scenario cannot occur, the cost outweighs it, it is a design decision).
-- **Owner call:** when the finding is a product decision, take the safe default now, record it in the release
-  checklist, and list it for the user. Do not hold the build for it.
+never poll its output or read its transcript. Every wake-up is a call at full context.
 
 ## Owner calls without blocking
 
-Ask the user only when the answer changes what you do next and no safe default exists. Otherwise decide, write the
-decision down with its alternative, and keep going. A safe default is conservative and reversible: when an automatic
-action cannot be undone (closing a sale, sending a letter, deleting data), only the strongest signal acts on its own
-and weaker signals become suggestions a person confirms. The user reviews all open calls at the end, in one list.
+Every human message in a run is wall time lost. In the measured run the only necessary ones were the start and one
+go to push.
+
+- **Decide and record instead of asking,** whenever a safe default exists. A safe default is conservative and
+  reversible: when an automatic action cannot be undone (closing a sale, deleting data), only the strongest signal
+  acts on its own. The user reviews all open calls at the end, in one list.
+- **Gates the plan gives the orchestrator are its own;** it does not wait for a human to confirm a passed gate.
+- **What needs the owner** goes into `owner-calls.md`. Work continues on everything that does not depend on it;
+  `STATE` becomes `owner` only when nothing else is left.
+- When the user is present, a short status line now and then; never predict a pending agent's result, and never
+  present a report as verified when you only read it.
 
 ## Working on a shared machine
 
-The builders run where the user works: next to their IDE, their browser, their containers.
-
 - **Memory.** Never two build or test processes at once. Cap each run (on Linux,
-  `systemd-run --user --scope -p MemoryMax=20G`) with the timeout inside the scope, check free memory first and wait
-  when it is low. Split a large suite into chunks run one after another, plus a check that no test class falls
-  outside every chunk.
-- **No polling loops.** Wait for notifications; when a wait is unavoidable, make it bounded and specific.
+  `systemd-run --user --scope -p MemoryMax=20G`) with the timeout inside the scope; check free memory first. Split a
+  large suite into chunks run one after another.
+- **No polling loops;** a wait that cannot be avoided is bounded and specific.
 - **Kill only by PID** of what you started. A pattern kill matches your own shell or the user's processes.
-- **Scripts live in the repository,** not in session scratch folders, which get wiped: the chunk runner, the copy of
-  the dev database, the host that runs the real app with fixed users and fake models.
+- **Scripts live in the repository,** not in session scratch folders, which get wiped.
 
 ## Safety boundaries
 
-- **Production is live:** data changes are additive (new events, new optional fields, enum members appended with
-  explicit values), and old stored shapes must keep reading. Every slice names its new tables, columns, routes and
-  settings for the release checklist.
-- **External services: sandboxes only,** guarded in code (a test key prefix, a staging address) so a wrong secret
-  stops the run instead of reaching production. Never print a secret; name the setting.
-- **Other repositories are off limits** unless the user says otherwise: write what they need into the hand-off list,
-  and check it against their code, which is how contract gaps surface.
-- **Never push,** amend, reset or sweep the user's staged work, and never edit the user's own instruction files.
-- **Never run the app against the user's dev database;** use a throwaway copy, neutralised before the first start
-  (queued messages emptied, records that background workers would claim marked done).
+- **Production is live:** data changes are additive, and old stored shapes keep reading. Every slice names its new
+  tables, columns, routes and settings for the release checklist.
+- **External services: sandboxes only,** guarded in code (a test key prefix, a staging address). Never print a
+  secret.
+- **Other repositories are off limits** unless the user says otherwise: their changes go into the hand-off list.
+- **Never push,** amend, reset or sweep the user's staged work, and never edit the user's instruction files. The
+  headless permissions allow the build's commands and leave pushes, deploys and deletes out.
+- **Never run the app against the user's dev database;** use a neutralised copy.
 
-## Talking to the user
+## Pauses and resumes
 
-- While agents run, give a short status line now and then: what is running and what comes next.
-- After each hand-back, say what changed for them, not what the agent did internally. Name decisions taken for them
-  with their defaults, and what was not checked.
-- Never predict a pending agent's result, and never present an agent's report as verified when you only read it.
-
-## Pauses, summaries and resumes
-
-- Before a planned stop, bring RESUME.md up to date: what landed, what was in progress, what to check first.
-- On resume, check before acting: leftover processes, the working tree, commits since the last known state, and any
+- On resume, check before acting: leftover processes, the working tree, commits since the last known state, and
   uncommitted work (inspect it critically before keeping it).
 - A bare "resume" after the user deliberately stopped the work is not permission to restart everything; resume what
   was running, and ask when it is unclear which work they meant.
@@ -161,18 +229,26 @@ The builders run where the user works: next to their IDE, their browser, their c
 ## Finishing
 
 1. **Live smoke:** the whole flow across slices against the real sandboxes, by a builder that fixes what it finds.
-   Tests cannot show what a real staging API answers.
-2. **Release handover:** retitle the release checklist for this release, with an "at a glance" list on top (before,
-   during, after the deploy; other repositories; the open calls with their defaults).
-3. **Memory:** save the facts the builders verified (library behaviour, service quirks), not the history.
-4. **Leave the repository ready for the next run:** the agent definitions and scripts committed, the conventions
-   written where agents load them.
+2. **Release handover:** the release checklist with an "at a glance" list on top, and the open calls with their
+   defaults.
+3. **Memory:** the facts the builders verified (library behaviour, service quirks), not the history.
+4. **Leave the repository ready for the next run:** agent definitions and scripts committed.
+5. **Measure, if a comparison is wanted,** once and outside the build: [scripts/usage_report.py](scripts/usage_report.py)
+   reads a finished run's Claude Code transcripts and prints tokens by bucket and agent type, the orchestrator's
+   context, and where tool output came from. Accounting inside the build cost the orchestrator 9% of its tokens
+   in the measured run, and its figures drifted. Method: [references/measuring.md](references/measuring.md).
 
 ## References
 
-- [references/ledger.md](references/ledger.md): the formats of the ledger files, with examples. Read when you set up
-  the ledger or a file in it grows hard to scan.
-- [references/briefs.md](references/briefs.md): agent definition skeletons and the builder, reviewer, fix-batch and
-  smoke-test briefs. Read before writing your first brief.
+- [references/ledger.md](references/ledger.md): formats of the ledger files, with examples. Read when you set up the
+  ledger or a file grows hard to scan.
+- [references/briefs.md](references/briefs.md): agent definitions with the token rules block, the builder, reviewer,
+  continuation, escalation, fix-batch and smoke briefs, the report contract and the orchestrator's session rules.
+  Read before writing your first definition or brief.
+- [references/harnesses.md](references/harnesses.md): per harness, where definitions, skills and instructions go,
+  the keys for model, effort, tools and turn cap, headless commands, the outer loop and where sessions are stored.
+  Read when you set up a build.
 - [references/lessons.md](references/lessons.md): what went wrong in practice and the rule each mistake produced.
   Read when setting up the rules for a new project.
+- [references/measuring.md](references/measuring.md): what the usage report's numbers mean and how to compare two
+  runs fairly. Read before you claim a saving.

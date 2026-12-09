@@ -60,6 +60,23 @@ Every review round found at least one real defect, including rounds where the bu
   then: what runs, what comes next.
 - **A question to the user stalls a build that runs while they are away.** Rule: take the safe default, record it
   with its alternative, and list all open calls for the user at the end.
+- **Restarts waited for the user to paste a prompt;** a quarter of one run's wall time went idle that way. Rule: the
+  orchestrator ends its own session and writes `STATE`; an outer loop starts the next.
+
+## Tokens
+
+- **One orchestrator session for a whole build** reached 666k context; every call re-read it. Rule: one phase per
+  session, at most about 150k.
+- **Builders on the strongest model, runs of 200 calls and more, whole files printed through the shell:** 37M tokens
+  per landed slice. Rule: mid-tier builders by default, about 100 calls a run, find then read a range.
+- **The token rules reached workers only through briefs** ("load the skill"), and most never loaded them; read-only
+  reviewers could not. Rule: the rules go into every agent definition.
+- **Helper definitions without a model inherited the strongest one** and took a fifth of the bill. Rule: every
+  definition names its model and effort, helpers included.
+- **One high-severity finding sent a 30-item fix batch to the strongest model,** a quarter of all builder tokens.
+  Rule: escalate only the defect.
+- **The orchestrator kept usage figures during the build:** 9% of its tokens, and the figures drifted. Rule: measure
+  once, after the build.
 
 ## External services
 
