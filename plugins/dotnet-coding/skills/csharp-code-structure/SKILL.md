@@ -1,6 +1,6 @@
 ---
 name: csharp-code-structure
-description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, a wrapped parameter list on one line under the signature, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, an Is/Has/Can predicate, a private or static method, a local function, an extension block or a type of its own (records, options, one class per alternative, interfaces, decorators, base classes), naming, member order and the comment policy. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper goes, or sweep a file to one style, even if the user only says "clean this up" or "make it read like the rest of the code". Not for tests (csharp-test-formatting covers them), algorithms or architecture choices.
+description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, a predicate, a private or static method, a local function, an extension block or a type of its own, naming, where a type lives (feature folders, one type per file, namespace = folder), member order, the comment policy and the convention tests that hold them. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper or type goes, or sweep a file to one style, even if the user only says "clean this up". Not for tests (csharp-test-formatting covers them), algorithms or architecture choices.
 ---
 
 # C# code structure
@@ -10,10 +10,14 @@ step and every condition that needs a sentence has a name, and lines break where
 read off code the maintainer wrote by hand and off the maintainer's rework of agent-written code.
 
 - [references/exemplars.md](references/exemplars.md): three of those implementations in full, with notes (a
-  connection pool, a chat client factory with a tracking decorator, a search projection base). Read the one closest
-  to your task before you write a new class, and whenever a rule below is unclear in a whole file.
+  connection pool, a chat client factory with a tracking decorator, a search projection base), then the `Interlocked`,
+  semaphore, lock and `TimeProvider` idioms. Read the one closest to your task before you write a new class, and
+  whenever a rule below is unclear in a whole file.
 - [references/before-after.md](references/before-after.md): twelve reworks, agent code before and the maintainer's
   version after. Read it before you restructure existing code or review a diff.
+- [references/convention-tests.md](references/convention-tests.md): the structure rules a test can hold (one type per
+  file, namespace = folder, line length, method and class size) with the exemption ratchet. Read it when you add them
+  to a project.
 
 Assumed: C# 14, .NET 10 and 120 columns. **The project's own rules win.** Before you start, read its `AGENTS.md`
 or `CLAUDE.md`, `.editorconfig` and convention tests, check the points in "Where projects differ" below, and name
@@ -207,20 +211,15 @@ A type earns its place by owning a rule, not by its size:
   flag parameter (`LeaseClientOptions<TClient>.Factory`), so the next setting is a property, not a new parameter.
 - **Alternatives:** an abstract base and one type per case, dispatched with a switch expression
   (`InitializeConversationOptions`, `ResumeConversationOptions`), instead of a bool and fields null in one case.
-- **A failure a caller can act on:** an exception type whose primary constructor builds the message.
-- **A capability two types share:** a small interface (`ILockableMailService` over the IMAP and SMTP clients).
+- **A failure a caller can act on** is an exception type whose primary constructor builds the message; **a capability
+  two types share** is a small interface (`ILockableMailService` over the IMAP and SMTP clients).
 - **A cross-cutting wrapper:** a decorator (a `DelegatingChatClient` subclass) plugged in by a builder hook in the
   same file, instead of the same calls around every call site.
 - **Classes that differ only in data:** an abstract base that owns the algorithm, abstract hooks, protected
   registration methods the derived constructor calls, and a `static abstract` interface member for configuration
   (`SearchProjection<TDocument, TSource>`).
-- **A private pair:** a private nested record names a cache entry without leaking it (`VersionedClient`).
-- **A decision made once:** return the configured function (`Func<string, IChatClient>` per provider) instead of
-  deciding again on every call.
-
-A feature registers itself in its own `Add<Feature>()`, never in a central configuration. Inside a feature, one
-folder per concept (`Clients/`, `Exceptions/`, `Extensions/`, `Pooling/Lease/`). One concept per file, named after its
-type; satellites share the file: a document and its projection, an options hierarchy, a decorator and its hook.
+- **A private pair or a decision made once:** a private nested record names a cache entry without leaking it
+  (`VersionedClient`); a returned configured function (`Func<string, IChatClient>`) decides once, not per call.
 
 ## Names
 
@@ -228,8 +227,7 @@ type; satellites share the file: a document and its projection, an options hiera
   turns one set into another, `Ensure` checks, `Release` frees, `Perform` runs an action, `Raise` notifies. A helper
   over a store follows the API it wraps (`FetchProviderAsync` over `FetchLatest`, `LoadDocumentsAsync` over
   `LoadManyAsync`). Public async methods end in `Async`.
-- **Predicates:** `Is`/`Has`/`Can` for checks, a past participle for a state flag (`HeartbeatFailed`, `Resumed`),
-  `should...` for a local.
+- **Predicates:** `Is`/`Has`/`Can` for checks, a past participle for a state flag (`HeartbeatFailed`), `should...` for a local.
 - **Locals and lambda parameters name the role:** `pooled`, `keep`, `deletions`, `cached`, `completed`. `x` only in a
   one-line lambda that reads one member (`.Select(x => x.StreamId)`).
 - **Tokens:** overrides and interface implementations keep the base's parameter name; own code uses the project's
@@ -237,16 +235,27 @@ type; satellites share the file: a document and its projection, an options hiera
 - Events are `On<What happened>`; constants and static readonly fields PascalCase; private fields `_camelCase`. A
   lazily created property uses `field` (`public BookService Books => field ??= new(this);`), not a declared field.
 
+## Folders, files and namespaces
+
+- **One top-level type per file, named after it, in a namespace equal to its folder path** (file-scoped). The project
+  names its exceptions; the usual ones are a command and its static handler, a value object and its `extension`
+  block, a document and its projection, a decorator and its builder hook.
+- **A feature is a folder named for the concept** that registers itself in its own `Add<Feature>()`, never in a
+  central configuration, and holds its services and, once a kind has
+  three or more files, a subfolder per kind: `Commands/`, `Endpoints/`, `Events/`, `Projections/`, `ValueObjects/`,
+  `Options/`. A feature under about six files keeps them all in its root; a type two features use moves to `Common/`.
+  Its pages and components sit under `Components/<Feature>/`, never inside the domain folder.
+- **Tests mirror the production folders**; what several areas share sits in `Testing/` (`Assertions/`, `Bases/`,
+  `Conventions/`, `Fakes/`), a feature's own helpers in `<Feature>/Support/`.
+- **A method over 60 lines or a class over 300 is split along its concepts**, into the steps and types above.
+
 ## Order in a file
 
 1. Constants, each with its one-line why when the value isn't self-evident; then static readonly, readonly and
-   mutable fields.
-2. In a base class the abstract hooks; then properties and events.
-3. Public members, each followed by its helpers: the step that does the most work first, with its own helpers below
+   mutable fields; in a base class the abstract hooks, then properties and events.
+2. Public members, each followed by its helpers: the step that does the most work first, with its own helpers below
    it, then the small predicates, then helpers of one kind grouped (the fetchers together).
-4. A helper shared by several members sits after its last caller; disposal comes last.
-
-A reader goes top-down, so the file reads like an outline: what a member does, then how.
+3. A helper shared by several members sits after its last caller; disposal comes last.
 
 ## Comments and docs
 
@@ -258,13 +267,6 @@ A reader goes top-down, so the file reads like an outline: what a member does, t
 - **A public member's `<summary>` is one sentence of its contract**, including the edge a caller must know ("never
   throwing", "throws an `ObjectDisposedException` once the lease is disposed").
 
-## Lifetime and concurrency idioms
-
-- A flag is a `byte` or `int` set with `Interlocked.Exchange`; dispose once with `if (Interlocked.Exchange(ref
-  _disposed, 1) != 0) return;`, and guard entry points with `ObjectDisposedException.ThrowIf`.
-- A `SemaphoreSlim` guarding a block is released in a `finally`; one counting capacity is released where the capacity
-  comes back. A short critical section is a `lock` on a `Lock` field. Time comes from an injected `TimeProvider`.
-
 ## Where projects differ
 
 Check each against the project before writing; the exemplars took one side, the project may take the other:
@@ -274,21 +276,18 @@ Check each against the project before writing; the exemplars took one side, the 
 - extension blocks everywhere, or classic `this` methods for `IServiceCollection` and builder hooks;
 - whether every chained builder call starts its own line, even a single one (`WithChatOptions()` /
   `.WithModel("fast")`), which overrides the two one-line exceptions under "Pipelines";
+- house idioms: file-scoped namespaces, records for value types and options, no `sealed`, expression bodies, braceless
+  one-line guards, `is null`, collection expressions and C# 14 `extension` blocks win over the generic skills that say
+  to seal classes or write `this` extension methods;
 - the token name, the summary's line shape, and marker comments for known limits (`shortcut: ...`).
-
-## Restructuring existing code
-
-Reshape only what your change touches, unless the task is a sweep: a drive-by reformat hides the real change. A
-sweep goes one file or feature per commit, moves and renames first, behavior unchanged and never with a feature.
 
 ## Enforce what a pattern can check
 
-With the exemption ratchet of `csharp-test-formatting`'s convention tests (today's violators are listed, the list
-only shrinks): lines past the limit; `//` comment blocks of two or more lines outside XML docs; a method's wrapped
-parameter list split one per line although it fits on one continuation line (a Roslyn syntax walk); an `await`
-inside another call's argument list; an initializer or `with` whose `{` shares a line with a member, or that sits
-inside an argument list. The rest needs a reader: review a diff with this file and the closest exemplar open, and
-report each deviation as file:line with a before and after.
+Lines past the limit, a type outside its own file, a namespace that differs from its folder, `#region`, comment blocks,
+an `await` inside another call's arguments, an initializer brace sharing a line with a member: convention tests with an
+exemption ratchet hold them ([references/convention-tests.md](references/convention-tests.md)). The rest needs a
+reader: review a diff with this file and the closest exemplar open, and report each deviation as file:line with a
+before and after.
 
 ## Before you finish
 
@@ -296,4 +295,5 @@ report each deviation as file:line with a before and after.
   braces inside an expression, breaks at the points above, helpers below their callers.
 - Hold the file next to the closest exemplar; a shape the exemplar would not have needs a reason.
 - No comment a name could replace, no guard for an unreachable state, nothing computed twice.
-- Build without warnings and run the tests and convention tests the project names.
+- Reshape only what you touch, unless it is a sweep: one file per commit, moves first, never with a feature.
+- Build without warnings; run the tests and convention tests the project names.

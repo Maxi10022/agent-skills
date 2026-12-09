@@ -14,6 +14,7 @@ original's own pattern elsewhere or a rule in `SKILL.md`.
 1. A connection pool: state, leases, concurrency, small types
 2. A chat client factory and a tracking decorator: steps, predicates, local functions
 3. A search projection base: template method, tiny pure formatters
+4. Lifetime and concurrency idioms
 
 ---
 
@@ -1427,3 +1428,12 @@ space the other spreads have. The search document's
 `Vector = null` initializer is dropped as the default it is. `ApplyAsync`'s signature ran past 120 columns and wraps
 its parameters onto one line under it. The two abstract hooks also carried `<param>` and `<returns>` tags, which
 the copy leaves to the project's rules.
+
+---
+
+## Lifetime and concurrency idioms
+
+- A flag is a `byte` or `int` set with `Interlocked.Exchange`; dispose once with `if (Interlocked.Exchange(ref
+  _disposed, 1) != 0) return;`, and guard entry points with `ObjectDisposedException.ThrowIf`.
+- A `SemaphoreSlim` guarding a block is released in a `finally`; one counting capacity is released where the capacity
+  comes back. A short critical section is a `lock` on a `Lock` field. Time comes from an injected `TimeProvider`.

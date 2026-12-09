@@ -22,7 +22,7 @@ maintainer's rework of agent-written code; its examples use the same fictional c
 
 | Skill | What it teaches | Reach for it when |
 |---|---|---|
-| [csharp-code-structure](plugins/dotnet-coding/skills/csharp-code-structure/SKILL.md) | public members as named steps, where lines break (after `(`, `=>`, `=`, `??`, a wrapped parameter list on one line, pipelines one call per line), when a condition, a step or a closure becomes a predicate, a method, a local function, an extension block or a type of its own, member order, the comment policy | writing or changing non-test C# code, reviewing a diff for structure, splitting a long method or class, or sweeping a file to one style |
+| [csharp-code-structure](plugins/dotnet-coding/skills/csharp-code-structure/SKILL.md) | public members as named steps, where lines break (after `(`, `=>`, `=`, `??`, a wrapped parameter list on one line, pipelines one call per line), when a condition, a step or a closure becomes a predicate, a method, a local function, an extension block or a type of its own, where a type lives (feature folders, one type per file, namespace = folder), member order, the comment policy, the convention tests that hold them | writing or changing non-test C# code, reviewing a diff for structure, splitting a long method or class, or sweeping a file to one style |
 
 The skill assumes .NET 10 / C# 14. Its three exemplars use MailKit, Marten and Microsoft.Extensions.AI, but the rules
 hold for any library.
