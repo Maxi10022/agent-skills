@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agent-orchestration",
-  "version": "1.0.0",
-  "description": "Long builds with sub-agents: an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, and a ledger of plain files that outlives context summaries and pauses",
+  "version": "1.1.0",
+  "description": "Long builds with sub-agents: an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, a ledger of plain files that outlives context summaries and pauses, and token costs kept down and measured per agent",
   "author": {
     "name": "Maxi10022",
     "url": "https://github.com/Maxi10022"
@@ -10,5 +10,5 @@
   "homepage": "https://github.com/Maxi10022/agent-skills",
   "repository": "https://github.com/Maxi10022/agent-skills",
   "license": "MIT",
-  "keywords": ["agents", "sub-agents", "orchestration", "delegation", "code-review", "long-running"]
+  "keywords": ["agents", "sub-agents", "orchestration", "delegation", "code-review", "long-running", "tokens", "cost"]
 }
