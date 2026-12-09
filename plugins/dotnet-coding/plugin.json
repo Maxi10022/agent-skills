@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dotnet-coding",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Writing .NET production code: how C# is shaped, wrapped, extracted and commented when its maintainer writes it by hand",
   "author": {
     "name": "Maxi10022",
