@@ -1,178 +1,182 @@
 ---
 name: token-efficient-agents
-description: Keep the token cost of agent work low without losing quality - why cost grows with context size times calls, a model and effort per role (orchestrator, builder, reviewer, mechanical sweep), short worker runs of one slice each that hand back at a checkpoint, an orchestrator that stays thin and restarts per phase from its ledger, briefs and reports that point to files instead of pasting, reading and command output cut at the source, few wake-ups, and a bundled script that measures every run per agent from Claude Code's session transcripts. Use this whenever you orchestrate sub-agents, write an agent definition or a brief, run a long or multi-session build, work as a delegated builder or reviewer, or when usage limits run out too fast, a run costs too much, or two runs' costs need comparing. Not for the cost of an application's own API calls (prompt caching, batching or model choice in code).
+description: Run long, multi-session agent builds unattended and with few tokens, on any harness with sub-agents and a headless mode (Claude Code, Codex, OpenCode) - why tokens grow with context size times calls, an outer loop that restarts the orchestrator from its ledger without a human, standing rules and models pinned in agent definitions instead of briefs, a model tier per role with escalation of only the defect, short worker runs that hand back at a checkpoint, an orchestrator that never reads code, reading and command output cut at the source, and an optional script that measures a finished run from Claude Code's transcripts. Use this whenever you orchestrate sub-agents, set up or resume a build meant to run for hours without the user, write an agent definition or a brief, work as a delegated builder or reviewer, or when usage limits run out too fast. Not for the cost of an application's own API calls (prompt caching, batching or model choice in code).
 ---
 
 # Token-efficient agents
 
-An agent re-sends its whole context on every call. With prompt caching the unchanged part is billed as a cache read,
-the new part as a cache write, and the answer as output, so one agent run costs about
+An agent re-sends its whole context on every call, so the tokens one run processes are about
 
 ```
-calls × mean context × read price  +  new tokens × write price  +  output × output price
+calls × mean context  +  new tokens  +  output
 ```
 
-A run twice as long costs more than twice as much, because the number of calls and the mean context both grow. Every
-rule below shrinks one of those factors: the price (model and effort), the calls (short runs, few wake-ups) or the
-context (read less, print less, restart).
+and a run twice as long processes more than twice as much: the calls and the mean context both grow. A long build
+pays that twice: in workers that run long, and in an orchestrator that lives for the whole build. And it loses
+autonomy wherever a step needs a human: a restart, a question, a go.
 
-List prices per million tokens, as of November 2026 ([scripts/usage_report.py](scripts/usage_report.py) holds them):
+This skill keeps a build of many slices running for hours without the user, at a fraction of the tokens. It sits on
+top of a delegation method with an orchestrator, builders, reviewers and a ledger of plain files (the
+`long-horizon-delegation` skill describes one). Everything here works with any harness that has sub-agents and a
+headless mode; file locations, keys and commands per harness are in [references/harnesses.md](references/harnesses.md).
 
-| Model | Input | Cache write 5 min / 1 h | Cache read | Output |
-|---|---|---|---|---|
-| Opus 5.5 | $4 | $5 / $8 | $0.20 | $20 |
-| Sonnet 5.5 | $2 | $2.50 / $4 | $0.10 | $10 |
-| Haiku 5.5 (prompts up to 100K) | $0.10 | $0.125 / $0.20 | about $0.01 | $0.50 |
+## What it changed in one build
 
-## Where the money went in one build
+The same build, first without these rules (27 slices, every agent on the strongest model, one orchestrator session),
+then its last phase with them (11 slices, mostly docs, skills and gates, so the comparison is rough):
 
-A 16-hour orchestrated build (one orchestrator, 27 builder runs, 21 reviews, all on Opus) cost $333 at list price:
-
-- **By bucket:** cache reads 57%, cache writes 23%, output 20% (input outside the cache: nil).
-- **By role:** builders 73%, reviewers 12%, orchestrator 10%.
-- **Builders:** about 135 calls a run, a first call of 36k tokens (system prompt, tool definitions, instruction files,
-  skill list), then 1.5k more context per call, peaking at 270k-460k. Tool output, mostly whole files and diffs
-  printed through the shell, was 28% of their cache reads; their own tool inputs and messages made up most of the
-  rest.
-- **Orchestrator:** 310 calls at a mean context of 368k, peaking at 666k, because it ran the whole build in one
-  session.
-
-## The levers, biggest first
-
-| Lever | What it saves | Section |
+| | Before | After |
 |---|---|---|
-| Builders and reviewers on Sonnet unless the slice is hard | half of 85% of the bill | [Model and effort](#model-and-effort-per-role) |
-| Runs of about 100 calls, handing back at a checkpoint | about 40% of a 200-call run | [Short runs](#short-worker-runs) |
-| Find, then read a range; filter command output | much of the 28% of a worker's reads that is tool output | [Read less, print less](#read-less-print-less) |
-| A thin orchestrator, restarted per phase | most of its own 10% | [Thin orchestrator](#a-thin-orchestrator) |
-| Only the tools an agent uses; no polling | its baseline on every call; full-context calls | [Baseline and wake-ups](#baseline-and-wake-ups) |
+| Tokens per landed slice | 37.0M | 12.5M |
+| Orchestrator context, mean / peak | 368k / 666k | 98k / 143k |
+| Worker cache rebuilds after long waits | 16 | 0 |
+| Human messages that were only restart pastes | none (no restarts) | 3 of 6, with 27% of the wall time idle waiting for them |
 
-None of them is worth a fix round. A cheap run whose defects need another builder and another review is not cheap;
-measure cost per landed slice next to the review findings ([Measure every run](#measure-every-run)).
+The savings came from the model per role, short workers and the thin, restarted orchestrator. The lost time came
+from restarts that needed a human, which is why restarts now run through a loop.
 
-## Model and effort per role
+## The shape of an unattended build
 
-| Role | Model | Effort | Why |
+```
+outer loop (shell script)  ──►  orchestrator session: one phase, then exits
+        ▲                             │  reads the ledger, briefs workers, verifies, rules, writes the ledger
+        └──── reads ledger/STATE ◄────┘
+                                      ├──► builder: one slice, fresh context, about 100 calls at most
+                                      └──► reviewer: one range, read-only
+```
+
+- **The ledger is the state; every session is disposable.** Plans, the slice table, rulings, the resume file and a
+  one-word `STATE` file are plain files. A session that ends loses nothing.
+- **The orchestrator ends its own session.** At a phase boundary, or after about 90 of its own calls (about 150k
+  context), it brings the resume file up to date, writes `continue` to `STATE` and exits. A fresh session starts near
+  40k and pays a few calls of warm-up (6 calls and 0.4M tokens in the build above); the old one would have paid 150k
+  and more on every further call.
+- **The loop restarts it.** A script runs the harness headless with the resume prompt, waits for it to exit and reads
+  `STATE`: `continue` starts the next session, `done` and `owner` stop. Each session has a wall-clock timeout and the
+  loop a session cap. The loop and the headless command per harness:
+  [references/harnesses.md](references/harnesses.md#the-outer-loop).
+- **Start the loop from a terminal, not from inside an agent.** It must outlive every session it starts.
+
+## Stops that need the owner
+
+Every human message in a run is wall time lost. In the build above the only necessary ones were the start and one go
+to push.
+
+- **Decide and record instead of asking.** A product call gets the safe, reversible default now and a line in the
+  ledger's open calls; the owner reviews them in one list at the end.
+- **Gates the plan gives the orchestrator are its own.** It runs them and moves on; it does not wait for a human to
+  confirm a passed gate.
+- **What truly needs the owner** (a push, a deploy, money, a credential) goes into `owner-calls.md` with what is ready
+  and what happens after the go. The orchestrator keeps working on everything that does not depend on it, and writes
+  `owner` to `STATE` only when nothing else is left.
+- **A finished agent is finished.** Wait for the harness's notification; never ask the user whether an agent is done.
+
+## Standing rules live in agent definitions
+
+A rule that reaches a worker only through its brief ("load the skill, follow block X") half fails. In the run above
+2 of 10 builders read the block, read-only reviewers could not load skills at all, and agents whose definition named
+no model inherited the strongest one: translation helpers took 20% of the bill that way.
+
+- **Every agent definition names its model, its reasoning effort, its tools and a turn cap** where the harness has
+  those keys, and carries the token rules block from
+  [references/agent-definitions.md](references/agent-definitions.md) in its own instructions. Helpers that a worker
+  launches get the same, since they never see a brief.
+- **Set effort explicitly.** Defaults differ by model and harness; an unset effort is whatever the default is today.
+- **Briefs carry only the slice.** What is the same for every slice belongs in the definition.
+
+## Model per role, and escalate only the defect
+
+| Role | Tier | Effort | Why |
 |---|---|---|---|
-| Orchestrator | Opus | medium | rulings and gates need judgment; kept thin, its calls are few and small |
-| Builder, ordinary slice: moves, pages, docs, tests, settings | Sonnet | medium | half of Opus in every bucket, and most slices follow a written plan |
-| Builder, hard slice: security, concurrency, stored data shapes, protocols, migrations | Opus | medium | a defect there costs more than the run |
-| Reviewer | Sonnet, Opus for hard slices | medium | reads one range once against a checklist |
-| Mechanical sweep with an exact recipe: rename, reformat, move | Haiku | low | no decisions left to make |
-| Search ("where is X used") | Haiku | low | returns paths and line numbers, not judgment |
+| Orchestrator | strongest | medium | rulings and gates need judgment; kept thin, its calls are few and small |
+| Builder, ordinary slice: moves, pages, docs, tests, settings | mid | medium | about half the price per token, and most slices follow a written plan |
+| Builder, hard slice: security, concurrency, stored data shapes, protocols, migrations | strongest | medium | a defect there costs more than the run |
+| Reviewer | mid; strongest for hard slices | medium | above, a mid-tier review cost 30% of a strong one and missed nothing a later strong review found |
+| Mechanical sweep with an exact recipe; search for locations | small | low | no decisions left to make |
 
-- **Set both in the agent definition.** In Claude Code, `model:` and `effort:` in the frontmatter of
-  `.claude/agents/<name>.md`; without `model:` an agent inherits the main session's model, which is how builders end
-  up on the most expensive one. Set `effort:` explicitly too: the defaults differ by model (Opus 5.5 medium, Sonnet 5.5
-  high).
-- **Override per call for a hard slice** (the Agent tool takes a `model`), and write the choice into the slice table
-  so a measurement can tell the two kinds apart.
-- **Escalate, don't start high.** A Sonnet builder that fails a gate, or whose review finds a high-severity defect,
-  hands its next round to Opus. That costs one Opus run for the slices that need it, not for all of them.
+In Claude terms the tiers are Opus, Sonnet and Haiku; in other harnesses, the provider's equivalents.
 
-Frontmatter for each role, and the standing rules that go with it:
-[references/agent-definitions.md](references/agent-definitions.md).
+- **Escalate only the defect.** When a review finds a high-severity defect, a strong-model fix gets that item and its
+  test; the rest of the batch stays with a mid-tier builder. Above, one strong fix run took 30 items for one
+  one-line defect and used a quarter of all builder tokens.
+- **Override per slice** when a slice is hard, and write the model into the slice table.
 
 ## Short worker runs
 
-- **One slice per agent, sized to finish in about 100 calls.** With the numbers above (36k to start, 1.5k more per
-  call), one run of 200 calls reads about 38M tokens from the cache; two runs of 100 read about 23M. Cut slices by
-  files touched: a slice past about 25 changed files or two subsystems is two slices.
-- **Hand back at a checkpoint.** Agents cannot see their own context size, so they count calls. Past about 120 calls,
-  or when the slice turns out bigger than its brief, a builder commits what is green, writes a progress file (done,
-  next, open points, the files that matter with line ranges) and returns. A fresh builder continues from that file
-  and reads only what it points to.
-- **A turn cap is a backstop, not the plan.** Claude Code agent definitions accept `maxTurns`; set it well above the
-  checkpoint (say 250), because an agent cut off mid-edit leaves half-done work for the next one to untangle.
-- **Never continue a finished worker for a fix.** A message to a finished agent resumes its whole context; its next
-  call re-reads 300k tokens to change ten lines. Give the fix to the next builder as its first step, or to a fresh
-  small agent with the ruling.
+- **One slice per worker, sized to finish in about 100 calls.** A worker starts near 36k and adds about 1.5k per
+  call; one 200-call run processes about 38M tokens, two 100-call runs about 23M. A slice past about 25 changed files
+  or two subsystems is two slices.
+- **Hand back unfinished at a checkpoint.** Workers cannot see their context size, so they count calls. Past about
+  120 calls, or when the slice is bigger than its brief, a worker commits what is green, writes
+  `progress/<slice>.md` (done, next, open points, the files that matter with line ranges) and returns. A fresh worker
+  continues from that file. A finished slice writes no progress file.
+- **A turn cap is a backstop,** set well above the checkpoint (about 250): a worker cut off mid-edit leaves half-done
+  work.
+- **Never continue a finished worker for a fix.** Resuming it re-reads its whole context to change ten lines. Give
+  the fix to the next builder as its first step, or to a fresh small worker with the ruling.
 
 ## Read less, print less
 
 Everything an agent reads stays in its context and is re-read on every later call: a 25,000-character file printed
-at call 20 of 200 is read again 180 times. These rules belong in every worker's definition.
+at call 20 of 200 is read again 180 times. These rules go into every worker definition.
 
-- **Find, then read a range.** `grep -n` or `git grep -n` for the place, then 40-80 lines around it (a ranged read,
-  or `sed -n 120,180p`). Never print a whole file over about 150 lines, and never through `cat` when the agent has a
-  file-reading tool with offset and limit.
-- **Diffs by stat first.** `git diff --stat A..B`, then one file's diff, or a part of it. A reviewer reads the files it
-  judges, not the whole range in one dump.
-- **Filter command output at the source.** Keep what you act on: errors, failing test names, the summary line.
+- **Find, then read a range:** search for the line, then 40-80 lines around it. Never print a whole file over about
+  150 lines.
+- **Diffs by stat first,** then one file's diff, or part of it.
+- **Filter command output at the source.** Keep errors, failing test names and the summary line; write a full log to
+  a file and search it instead of rerunning.
 
   ```bash
   dotnet build -v q -clp:ErrorsOnly 2>&1 | tail -30
-  dotnet test --project Bookshop.Tests 2>&1 | grep -E 'error|Failed|Passed!|Failed!' | tail -40
-  npm test > /tmp/test.log 2>&1; tail -25 /tmp/test.log   # grep the log later instead of rerunning
+  npm test > build/test.log 2>&1; tail -25 build/test.log
   ```
 
-- **Short scripts, not inline novels.** A tool call's input stays in the context like its output; a 200-line heredoc
-  script costs its length on every later call. Put a script used twice in a file and run it.
-- **Don't re-read.** Not what the brief or the ledger already says, not a file you just edited (the edit tool fails
-  loudly when it misses), not a test's output you already have.
-- **Search agents return locations.** `path:line` and one line of context each, never excerpts.
+- **Short scripts, not inline novels.** A long heredoc stays in the context like output does; a script used twice
+  goes in a file.
+- **Don't re-read** what the brief or the ledger says, a file you just edited, or output you already have.
+- **Run the affected tests while working,** the full suite once at the end. A long wait also expires the prompt
+  cache, and the next call writes the whole context again.
 
 ## A thin orchestrator
 
-The orchestrator is the one agent that lives for the whole build, so every token it reads is paid for on hundreds of
-calls.
+- **It never reads code, diffs or logs.** It verifies with commands whose output is a few lines: exit codes, counts,
+  `git status --short | wc -l`, the summary line of a test run.
+- **Reports are short; details live in files.** A worker's final message is at most 15 lines; the full report goes to
+  `reports/<slice>.md`, which the orchestrator opens only in the part a ruling needs. Reviewers without write tools
+  return their findings in the final message, at most three lines each.
+- **Briefs point, never paste:** "design §7.2, decisions D14", not their text.
+- **No accounting inside the build.** Measuring is a separate run afterwards (below). Above, the orchestrator spent
+  9% of its own tokens on usage reports whose figures then drifted.
+- **Fan out only for independent work.** Parallel agents each pay their own baseline: two builders on separate
+  folders save wall time, three searchers reading the same files waste tokens.
+- **No polling.** Every wake-up is a call at full context. Wait for the completion notification.
 
-- **It never reads code, diffs or logs.** It verifies with commands whose whole output is a few lines: exit codes,
-  counts (`git log --oneline A..B | wc -l`), `test -z "$(git status --short)" && echo clean`, the summary line of a
-  test run.
-- **Reports are short; details live in files.** A worker returns at most 15 lines (outcome, commits, test totals,
-  deviations, risks) and writes the full report to the ledger (`reports/<slice>.md`). The orchestrator reads a part of
-  that file only when a ruling needs it.
-- **Briefs point, never paste:** "design §7.2, decisions D14", not their text. The worker reads them; the
-  orchestrator's context never holds them.
-- **Restart per phase.** The ledger is the state, so the session can go. At the end of a phase, or once the context
-  passes about 200k, bring the resume file up to date and ask the user to start a fresh session with the resume
-  prompt (in Claude Code: `/clear`, then paste it). A fresh orchestrator starts near 40k instead of 400k-600k, and
-  every later call costs a tenth. An agent cannot clear its own context; when the user is away, keep going.
-- **Fan out only for independent work.** Parallel agents cost no more per token, but each pays its own baseline and
-  re-reads the shared background. Two builders on separate folders save wall time; three searchers reading the same
-  files waste money.
+## Measuring a finished run
 
-## Baseline and wake-ups
+Optional, and never part of the build. To compare two runs or test a rule, run
+[scripts/usage_report.py](scripts/usage_report.py) once over a finished run's Claude Code transcripts: tokens by
+bucket and agent type, the orchestrator's peak and mean context, the most expensive agents and where tool output came
+from, with a dollar view at Claude list prices. Where other harnesses keep their sessions:
+[references/harnesses.md](references/harnesses.md). How to compare fairly:
+[references/measuring.md](references/measuring.md).
 
-- **Only the tools an agent uses.** Every tool definition is part of every call. A `tools:` allowlist in the agent
-  definition (reviewers read-only, sweepers without web or browser tools) shrinks the baseline every call pays.
-- **No polling.** Every wake-up of the orchestrator is a call at its full context. Wait for the completion
-  notification; don't ask a running agent for its state, and don't read its transcript.
-- **Mind the cache lifetime.** After a pause longer than the cache keeps (five minutes for the sub-agents measured
-  above), the next call writes the whole context again at the write price. In the build above, 16 builder waits on
-  long test runs cost about $20 that way. Run the affected tests, not the whole suite, while a slice is in progress.
+## Before you start the loop
 
-## Measure every run
-
-[scripts/usage_report.py](scripts/usage_report.py) reads Claude Code's transcripts (main session and every
-sub-agent) and prints the cost by bucket and agent type, the orchestrator's peak and mean context, the most expensive
-agents and where tool output came from. Python 3.10, standard library only.
-
-```bash
-python3 scripts/usage_report.py ~/.claude/projects/<project>/<session-id>.jsonl          # text report
-python3 scripts/usage_report.py <session>.jsonl <next-session>.jsonl --json > run.json    # several sessions, rows
-```
-
-After every phase, save the JSON beside the ledger and add one line per slice to the slice table: model, calls, peak
-context and cost of its builder and its reviewer, the review's findings by severity, and fix rounds. Claude Code
-deletes transcripts after `cleanupPeriodDays` (30 by default), so a saved report is the only lasting record. How to
-compare two runs fairly: [references/measuring.md](references/measuring.md).
-
-## Before you finish
-
-- Every agent definition names its `model:` and `effort:`, and its `tools:` when it needs fewer than all.
-- Every brief points to files instead of pasting them, names the model when it differs from the definition, and asks
-  for a short report with the details in a file.
-- No worker ran past about 150 calls; one that did is a slice to split next time.
-- The orchestrator restarted at each phase boundary, or the resume file says why not.
-- The run's usage report is saved and the slice table has its cost lines.
+- Every agent definition, helpers included, names its model, effort, tools and turn cap where the harness allows,
+  and carries the token rules block.
+- The resume file says what to check first and where the next work is; `STATE` reads `continue`.
+- The orchestrator's session prompt says when to end the session, what goes to `owner-calls.md`, and that it never
+  waits on a human for anything else.
+- One slice ran through the loop end to end: a session ended on its own and the next one picked up from the ledger
+  without stopping on a permission prompt.
+- The loop has a per-session timeout and a session cap, and runs from a terminal.
 
 ## References
 
-- [references/agent-definitions.md](references/agent-definitions.md): frontmatter per role, the token rules block for
-  worker definitions, the brief and the report contract. Read when you write or change an agent definition or a
-  brief.
-- [references/measuring.md](references/measuring.md): where transcripts live, what each number in the report means,
-  the per-slice table, and how to compare a run before and after a change without fooling yourself. Read before you
-  claim a saving.
+- [references/harnesses.md](references/harnesses.md): per harness, where agent definitions, skills and instructions
+  go, the keys for model, effort, tools and turn cap, the headless command, the outer loop and where sessions are
+  stored. Read when you set up a build.
+- [references/agent-definitions.md](references/agent-definitions.md): the token rules block, definitions per role,
+  the brief, the report contract and the orchestrator's session prompt. Read when you write a definition or a brief.
+- [references/measuring.md](references/measuring.md): what the usage report's numbers mean and how to compare two runs
+  without fooling yourself. Read before you claim a saving.

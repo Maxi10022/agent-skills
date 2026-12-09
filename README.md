@@ -72,10 +72,10 @@ transcripts showed where the tokens went.
 | Skill | What it teaches | Reach for it when |
 |---|---|---|
 | [long-horizon-delegation](plugins/agent-orchestration/skills/long-horizon-delegation/SKILL.md) | an orchestrator that never builds, one builder at a time, a read-only reviewer beside the next builder, written rulings on every finding, a ledger (request, plans, slice table, decisions, resume notes, release checklist, hand-off lists) that outlives the context, agent definitions that carry the standing rules, safe defaults instead of blocking questions, memory limits on a shared machine, a live smoke before the handover | building something large autonomously or with sub-agents, over many hours or sessions, or resuming such work after a pause |
-| [token-efficient-agents](plugins/agent-orchestration/skills/token-efficient-agents/SKILL.md) | why an agent's cost grows with calls times context, a model and effort per role, worker runs of about 100 calls that hand back at a checkpoint, reading ranges and filtering command output, a thin orchestrator restarted per phase, short reports with the details in files, and a script that prints the cost per agent from Claude Code's transcripts | orchestrating or briefing sub-agents, writing agent definitions, or when usage limits run out too fast or two runs' costs need comparing |
+| [token-efficient-agents](plugins/agent-orchestration/skills/token-efficient-agents/SKILL.md) | running a long build unattended with few tokens on Claude Code, Codex or OpenCode: why tokens grow with calls times context, an outer loop that restarts the orchestrator per phase from its ledger, models, effort and token rules pinned in agent definitions, a model tier per role with escalation of only the defect, worker runs of about 100 calls that hand back at a checkpoint, reading ranges and filtering command output, and a script that measures a finished run from Claude Code's transcripts | orchestrating or briefing sub-agents, setting up a build that runs for hours without you, writing agent definitions, or when usage limits run out too fast |
 
-The skills are tool-agnostic Markdown; their examples name Claude Code's agent definitions (`.claude/agents/`) and use
-a fictional bookshop build. `token-efficient-agents`' script reads Claude Code's transcript format and needs only
+The skills are tool-agnostic Markdown with a fictional bookshop build as their example; `token-efficient-agents`
+lists the agent definition keys, headless commands and an outer loop for Claude Code, Codex and OpenCode. `token-efficient-agents`' script reads Claude Code's transcript format and needs only
 Python 3.10; it was checked against a hand-built fixture and the 61 transcripts of that 16-hour build.
 
 ## Install

@@ -17,8 +17,9 @@ Claude Code writes one transcript per session, plus one per sub-agent:
   pass them all to the script.
 - One API response can span several transcript lines with the same message id and the same usage; the script counts
   it once.
-- Transcripts are deleted after `cleanupPeriodDays` (30 by default). Save the report's JSON beside the ledger right
-  after each phase; it is the record a later comparison uses.
+- Transcripts are deleted after `cleanupPeriodDays` (30 by default). Run the report once the build is done (not from
+  inside it, where it costs the orchestrator calls) and save its JSON beside the ledger; it is the record a later
+  comparison uses.
 - To find a session, list the project folder by time, or grep the transcripts for a phrase of the first prompt.
 
 ## What the report says
@@ -39,7 +40,8 @@ API does, which is the best proxy available for how fast a limit is used.
 
 ## The per-slice table
 
-Add these columns to the slice table, or keep them in a `usage.md` beside it, after every hand-back:
+For a comparison, build this table afterwards from the saved report and the ledger, matching agents to slices by
+their description; the orchestrator keeps only the model column during the build:
 
 ```
 | Slice | Builder model | Calls | Peak ctx | Builder $ | Reviewer $ | Findings H/M/L accepted | Fix rounds | Changed lines |
