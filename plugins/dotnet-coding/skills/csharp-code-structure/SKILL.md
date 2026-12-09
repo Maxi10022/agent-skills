@@ -15,9 +15,8 @@ read off code the maintainer wrote by hand and off the maintainer's rework of ag
   whenever a rule below is unclear in a whole file.
 - [references/before-after.md](references/before-after.md): twelve reworks, agent code before and the maintainer's
   version after. Read it before you restructure existing code or review a diff.
-- [references/convention-tests.md](references/convention-tests.md): the structure rules a test can hold (one type per
-  file, namespace = folder, line length, method and class size) with the exemption ratchet. Read it when you add them
-  to a project.
+- [references/convention-tests.md](references/convention-tests.md): the rules "Enforce what a pattern can check"
+  names, as tests with the exemption ratchet. Read it when you add them to a project.
 
 Assumed: C# 14, .NET 10 and 120 columns. **The project's own rules win.** Before you start, read its `AGENTS.md`
 or `CLAUDE.md`, `.editorconfig` and convention tests, check the points in "Where projects differ" below, and name
@@ -114,9 +113,9 @@ These shapes break whether or not they would fit, because each part is something
   initializer, a collection expression or a lambda, multi-line or not: braces buried in an expression hide a
   construction the reader should see on its own. Build it first, as a named local in a block body, or as a helper
   (a local function or a private method) where no statement can stand (inside an expression body, a field
-  initializer or a lambda) or where the construction deserves a name (`WithValue(error)`). A collection takes a collection expression
-  (`[a, b]`) instead of an initializer. Not covered: property patterns (`is { } x`), accessors, and anonymous types
-  inside a lambda (`HasKey(book => new { book.Shelf, book.Id })`).
+  initializer or a lambda) or where the construction deserves a name (`WithValue(error)`). A collection takes a
+  collection expression (`[a, b]`) instead of an initializer. Not covered: property patterns (`is { } x`), accessors,
+  and anonymous types inside a lambda (`HasKey(book => new { book.Shelf, book.Id })`).
 
   ```csharp
   var messageKeys = new Dictionary<string, byte[]>
@@ -227,7 +226,7 @@ A type earns its place by owning a rule, not by its size:
   turns one set into another, `Ensure` checks, `Release` frees, `Perform` runs an action, `Raise` notifies. A helper
   over a store follows the API it wraps (`FetchProviderAsync` over `FetchLatest`, `LoadDocumentsAsync` over
   `LoadManyAsync`). Public async methods end in `Async`.
-- **Predicates:** `Is`/`Has`/`Can` for checks, a past participle for a state flag (`HeartbeatFailed`), `should...` for a local.
+- **Predicates:** `Is`/`Has`/`Can` for checks, a past participle for a flag (`HeartbeatFailed`), `should...` locals.
 - **Locals and lambda parameters name the role:** `pooled`, `keep`, `deletions`, `cached`, `completed`. `x` only in a
   one-line lambda that reads one member (`.Select(x => x.StreamId)`).
 - **Tokens:** overrides and interface implementations keep the base's parameter name; own code uses the project's
@@ -283,11 +282,14 @@ Check each against the project before writing; the exemplars took one side, the 
 
 ## Enforce what a pattern can check
 
-Lines past the limit, a type outside its own file, a namespace that differs from its folder, `#region`, comment blocks,
-an `await` inside another call's arguments, an initializer brace sharing a line with a member: convention tests with an
-exemption ratchet hold them ([references/convention-tests.md](references/convention-tests.md)). The rest needs a
-reader: review a diff with this file and the closest exemplar open, and report each deviation as file:line with a
-before and after.
+Lines past the limit, `#region`, comment blocks, a type outside its own file and a namespace that differs from its
+folder: convention tests with an exemption ratchet hold them
+([references/convention-tests.md](references/convention-tests.md)). They hold three rules stated only there:
+`Program.cs` within 15 lines, so the composition root reads as a list of calls; no static method taking a service
+(`ILogger`, `TimeProvider`, …), so it comes through a constructor a test can fill; and at most four parameters besides
+a `CancellationToken`, since a record or options type names the rest. The rest, a nested `await` and initializer
+braces included, needs a reader: review a diff with this file and the closest exemplar open, and report each deviation
+as file:line with a before and after.
 
 ## Before you finish
 
