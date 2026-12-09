@@ -60,9 +60,8 @@ every conflict you settle in the project's favor in your reply.
 - **Inputs first, then the construction.** Name the computed inputs (`var vectorText = GetVectorText(source);`),
   then build with a multi-line initializer whose values are names or single calls. Symmetric pairs name the same
   inputs, even where one of them uses a value only once.
-- **Symmetric pairs look alike.** `CreateDocumentAsync`/`UpdateDocumentAsync`, `Initialize`/`Resume`,
-  `Lock`/`Unlock`, `IndexEvent`/`DeleteEvent`: the same statements in the same order, so the one difference stands
-  out.
+- **Symmetric pairs look alike.** `CreateDocumentAsync`/`UpdateDocumentAsync`, `Initialize`/`Resume`, `Lock`/`Unlock`,
+  `IndexEvent`/`DeleteEvent`: the same statements in the same order, so the one difference stands out.
 - **A `try` holds the work its catch is about.** A catch either cleans up and ends in `throw;`, or swallows and
   carries one comment line (`// Best effort, the client is disposed either way`).
 - **No guard for a state no caller can reach.** Every guard tells the reader the state happens; a null check no call
@@ -101,11 +100,10 @@ These shapes break whether or not they would fit, because each part is something
   Member access (`update.Contents`) is not a call. Two shapes are not pipelines and stay on one line: a factory call
   and its adapter (`openAi.GetChatClient(model).AsIChatClient()`), and a selector with one configuring call
   (`options.Schema.For<TDocument>().NgramIndex(...)`, `options.Policies.ForMessagesOfType<T>().Encrypt()`).
-- **No pipeline inside an argument list or a `foreach` header.** It becomes a named local first, one call per line,
-  even when used once (`var remaining = messages` ... then `new Turn(remaining, ...)`). A construction inside a call
-  stays there while the line fits (`MartenOps.Insert(new Webhook(...))`); once it overflows it becomes a named local,
-  and a multi-line named-argument construction becomes a local function or a small private method
-  (`NewConversation()`).
+- **No pipeline inside an argument list or a `foreach` header.** It becomes a named local first, one call per line, even
+  when used once (`var remaining = messages` ... then `new Turn(remaining, ...)`). A construction inside a call stays
+  there while the line fits (`MartenOps.Insert(new Webhook(...))`); once it overflows it becomes a named local, and a
+  multi-line named-argument construction becomes a local function or a small private method (`NewConversation()`).
 - **Initializer braces stand only at statement level, and always multi-line.** An object, collection or dictionary
   initializer, or a `with` expression, opens its braces only as the right side of a declaration or assignment, after
   `return`, as a whole expression body or as a switch arm's result, with one member per line. Never on one line
