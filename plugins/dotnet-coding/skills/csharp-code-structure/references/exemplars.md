@@ -1,9 +1,10 @@
 # Exemplars
 
-Three implementations the maintainer wrote by hand and holds up as the target, line breaks included. Read the one
-closest to what you are building before you write a new class of that kind, and whenever a rule in `SKILL.md` is
-unclear in a whole file. Product names are replaced with `YourApp` and the fictional catalog domain (`Customer`,
-`Book`). Library types (MailKit, Marten, Microsoft.Extensions.AI) are real.
+Three implementations the maintainer wrote by hand and holds up as the target, line breaks included, and below them the
+lifetime and concurrency idioms the three share. Read the one closest to what you are building before you write a new
+class of that kind, and whenever a rule in `SKILL.md` is unclear in a whole file. Product names are replaced with
+`YourApp` and the fictional catalog domain (`Customer`, `Book`). Library types (MailKit, Marten,
+Microsoft.Extensions.AI) are real.
 
 Each file is followed by **What to notice**, which ties it to the rules. **Normalized** lists every place where this
 copy differs from the original beyond the renames and stripped trailing whitespace. Those places break the
@@ -14,7 +15,8 @@ original's own pattern elsewhere or a rule in `SKILL.md`.
 1. A connection pool: state, leases, concurrency, small types
 2. A chat client factory and a tracking decorator: steps, predicates, local functions
 3. A search projection base: template method, tiny pure formatters
-4. Lifetime and concurrency idioms
+
+Below the three: lifetime and concurrency idioms.
 
 ---
 
