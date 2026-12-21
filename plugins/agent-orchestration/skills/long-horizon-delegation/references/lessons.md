@@ -5,8 +5,10 @@ set up the rules for a new project: most rules in the briefs exist because of on
 
 ## Resources
 
-- **Two test runs at once crashed the user's IDE.** The builders ran inside the IDE's memory group. Rule: one
-  builder at a time, never two build or test processes, each run in a memory-capped scope.
+- **Two test runs at once crashed the user's IDE.** The builders ran inside the IDE's memory group. Rule: every
+  build or test run in its own memory-capped scope, outside the IDE's group; each builder runs one at a time; and
+  the scopes together stay below free memory minus the user's share, which is what the parallelism cap computes.
+  (Both measured runs then kept to one builder at a time; parallel builders came later.)
 - **A single full-suite run passed 38 GB.** Rule: no full-suite runs; the suite runs as chunks one after another,
   and a check lists any test class that falls outside every chunk (new test classes otherwise go unrun).
 - **A timeout outside the capped scope does not bound what runs inside it,** and a hung test host keeps its memory.
@@ -72,7 +74,9 @@ Every review round found at least one real defect, including rounds where the bu
 - **The token rules reached workers only through briefs** ("load the skill"), and most never loaded them; read-only
   reviewers could not. Rule: the rules go into every agent definition.
 - **Helper definitions without a model inherited the strongest one** and took a fifth of the bill. Rule: every
-  definition names its model and effort, helpers included.
+  definition names its model, helpers included. The run fixed it by pinning model and effort in every definition;
+  effort now comes from the effort table at every launch, and a helper's level from its worker's definition, so it
+  is never left to a default either.
 - **One high-severity finding sent a 30-item fix batch to the strongest model,** a quarter of all builder tokens.
   Rule: escalate only the defect.
 - **The orchestrator kept usage figures during the build:** 9% of its tokens, and the figures drifted. Rule: measure

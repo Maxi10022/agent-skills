@@ -1,9 +1,12 @@
 # Harnesses: where things go, headless runs and the outer loop
 
-The method is the same everywhere: definitions that pin model, effort, tools and a turn cap; a headless orchestrator
-session per phase; a loop that restarts it. Only the file locations, keys and flags differ. Checked against Claude
-Code 2.1.340, Codex CLI 0.172.0 and OpenCode 2.4.2 and their documentation, December 2026. Where a row says "none
-documented", the harness may still have it; check its docs before relying on the gap.
+The method is the same everywhere: definitions that pin model, tools and a turn cap; effort set per launch from the
+table in [effort.md](effort.md); a headless orchestrator session per phase; a loop that restarts it. Only the file
+locations, keys and flags differ. Checked against Claude Code 2.1.340, Codex CLI 0.172.0 and OpenCode 2.4.2 and their
+documentation, December 2026; the effort rows, the headless commands and the sub-agent launch were checked again
+against Claude Code 2.1.353, Codex CLI 0.179.0 and OpenCode 2.6.6, their documentation and changelogs, on
+2026-12-21. Where a row says "none documented", the harness may still have it; check its docs before relying on the
+gap.
 
 ## Agent definitions
 
@@ -12,7 +15,7 @@ documented", the harness may still have it; check its docs before relying on the
 | Location | `.claude/agents/<name>.md`, `~/.claude/agents/` | `.codex/agents/<name>.toml`, `~/.codex/agents/` | `.opencode/agents/<name>.md`, `~/.config/opencode/agents/` |
 | Instructions | Markdown body | `developer_instructions` | Markdown body |
 | Model | `model: sonnet` (alias, full id or `inherit`) | `model = "..."` | `model: provider/model#variant` |
-| Effort | `effort: medium` | `model_reasoning_effort = "medium"` | the model's `#variant` suffix |
+| Effort | leave `effort` out; the launch sets it ([Effort](#effort)) | leave `model_reasoning_effort` out: a value in the file beats the launch's | only as the model's `#variant`: one definition per level |
 | Tools | `tools: Read, Grep, Glob, Bash` (allowlist) | no allowlist; switch features off (`features.shell_tool = false`, ...) | `permissions`: ordered `{action, resource, effect}` rules, last match wins |
 | Turn cap | `maxTurns: 250` | none documented | `steps: 250` (on the last step it must summarize) |
 | Default for undefined | inherits the main session's model | `[agents] default_subagent_model`, `default_subagent_reasoning_effort` in `config.toml` | `mode: subagent` agents run in a child session |
@@ -30,17 +33,18 @@ Codex, `.codex/agents/builder.toml`:
 name = "builder"
 description = "Builds one planned slice of the bookshop app and reports with evidence. Not for review."
 model = "<mid-tier model>"
-model_reasoning_effort = "medium"
+# no model_reasoning_effort: it would override the effort spawn_agent passes at launch
 developer_instructions = """
 <how a slice runs, the binding rules, the token rules block, the report>
 """
 ```
 
-OpenCode, `.opencode/agents/builder.md`:
+OpenCode, `.opencode/agents/builder-medium.md`, generated with `builder-low.md` and `builder-high.md` from one source
+text that has `#{{level}}` where the variant goes ([effort.md](effort.md#one-definition-per-level)):
 
 ```markdown
 ---
-description: Builds one planned slice of the bookshop app and reports with evidence. Not for review.
+description: Builds one planned slice of the bookshop app at medium effort and reports with evidence. Not for review.
 mode: subagent
 model: <provider>/<mid-tier model>#medium
 steps: 250
@@ -50,6 +54,26 @@ steps: 250
 ```
 
 These two were written from the harnesses' documentation, not run as real agent files.
+
+## Effort
+
+| | Claude Code 2.1.353 | Codex CLI 0.179.0 | OpenCode 2.6.6 |
+|---|---|---|---|
+| Levels | `low`, `medium`, `high`, `xhigh`, `max` (`--effort` also takes `ultracode`); which ones depends on the model | the model's: the docs name `low`, `medium`, `high`, `xhigh`, `max` and `ultra`; which ones depends on the model and client | the model's variants; names come from its catalog, and `low`, `high`, `max` are not on every model |
+| Per launch | the Agent tool's `effort` parameter (since 2.1.292); it overrides the definition's `effort` and stays when the sub-agent is resumed | `spawn_agent`'s `reasoning_effort` ("Omit to inherit the parent effort"), only when the agent file sets no `model_reasoning_effort`: the file wins | none documented: the docs give the sub-agent tool an agent, a description, a prompt and a session; one definition per level |
+| No level at launch | the spawning sub-agent's level or a level set for the turn (a skill's `effort`), then `CLAUDE_CODE_SUBAGENT_EFFORT`, then the session's level on the session's model; on another model, that model's saved or default level | `[agents] default_subagent_reasoning_effort`, then the parent's | the parent's variant (read in the source; not documented) |
+| Overrides everything | `CLAUDE_CODE_EFFORT_LEVEL`, over the launch, the definition and `--effort`: keep it unset in the loop | | |
+
+- **Claude Code:** the Agent tool's own description tells the model to set `effort` only when the user or
+  instructions such as a skill ask for a level. The effort table is that instruction, and RESUME.md's session rules
+  repeat it, so the orchestrator sets the level on every launch. A level the model does not offer falls back to the
+  highest one below it.
+- **Codex:** the docs speak of an explicit spawn value without naming the parameter; its name and description were
+  read from the 0.179.0 source and binary. Keep `model_reasoning_effort` out of the agent files so the launch's
+  value applies; where a run must not depend on that, use one file per level.
+- **OpenCode:** the 2.6.6 source carries an optional `model` on the sub-agent tool that takes
+  `provider/model#variant`, but the docs do not list it and its description says to set it only on the user's
+  request. Rely on one definition per level until the docs name it.
 
 ## Skills and instructions
 
@@ -66,16 +90,18 @@ instructions, not into "load the skill" lines in briefs.
 | | Command | Unattended permissions | Last message |
 |---|---|---|---|
 | Claude Code | `claude -p --model opus --effort medium "<prompt>"` | `--permission-mode` (`acceptEdits`, `auto`, `dontAsk`, ...) with allow rules in settings | stdout; `--output-format json` |
-| Codex | `codex exec -m <model> -c model_reasoning_effort=medium "<prompt>"` | `-s workspace-write` | `-o <file>`; `--json` for events |
+| Codex | `codex exec -m <model> -c model_reasoning_effort=medium "<prompt>"` (0.179.0's help marks `-c` deprecated in favour of `config.toml` or a profile, `-p <name>`; the docs still give it) | `-s workspace-write` | `-o <file>`; `--json` for events |
 | OpenCode | `opencode run -m <provider/model#variant> --agent <name> "<prompt>"` | `--auto` approves what is not explicitly denied | stdout; `--format json` |
 
+- **The session's effort is the orchestrator's row in the effort table:** medium. Its workers' levels come from
+  their launches, not from this flag.
 - **Choose the narrowest mode that lets a slice finish.** A session that stops on a permission prompt hangs until
   its timeout; a mode that skips every check lets a confused session do anything. Allow the build's commands
   explicitly and keep pushes, deploys and deletes outside the allowed set: they belong to the owner anyway.
 - **A headless session ends when the orchestrator ends its turn.** Launch workers so the call waits for their result
   (in Claude Code, without `run_in_background`; several agent calls in one message run side by side and return
-  together). Whether a harness keeps background agents alive after the session's last turn was not verified; don't
-  depend on it.
+  together, which is what makes a wave). Whether a harness keeps background agents alive after the session's last
+  turn was not verified; don't depend on it.
 - **Dry-run one slice first.** One session that launches a worker, verifies, writes the ledger and exits shows the
   mode is right before the loop runs for hours.
 
@@ -91,7 +117,8 @@ set -u
 ledger="$HOME/plans/bookshop"
 prompt="You orchestrate the bookshop build. Read $ledger/RESUME.md, follow its 'On resume, first', run the next
 phase, then update the ledger, write STATE and end your session as RESUME.md says."
-cmd=(claude -p --model opus --effort medium --permission-mode auto)
+unset CLAUDE_CODE_EFFORT_LEVEL   # it would override the effort of every launch
+cmd=(claude -p --model opus --effort medium --permission-mode auto)   # medium: the orchestrator's row
 # Codex:    cmd=(codex exec -m <model> -c model_reasoning_effort=medium -s workspace-write)
 # OpenCode: cmd=(opencode run -m <provider/model#variant> --auto)
 

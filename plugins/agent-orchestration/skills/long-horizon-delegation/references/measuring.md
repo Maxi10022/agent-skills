@@ -28,7 +28,7 @@ Claude Code writes one transcript per session, plus one per sub-agent:
 |---|---|---|
 | `read` / `cost_by_bucket.read` | cache reads: the context re-read on every call | shorter runs, less reading, a thinner orchestrator |
 | `write_5m`, `write_1h` | new context written once, plus rebuilds after the cache expired | look at `cache_rebuilds`; long waits inside a run |
-| `output`, `thinking_tokens` | the answer, including thinking | lower `effort`, shorter reports |
+| `output`, `thinking_tokens` | the answer, including thinking | lower `effort` in the effort table, shorter reports |
 | `calls` | API calls, one per response | slices too big; polling; re-reading |
 | `peak_context`, `mean_context` | context of the largest and the average call | restart the orchestrator; hand back at a checkpoint |
 | `cache_rebuilds` | calls that wrote more than half their context (the first call of every agent counts) | waits longer than the cache lifetime |
@@ -41,13 +41,15 @@ API does, which is the best proxy available for how fast a limit is used.
 ## The per-slice table
 
 For a comparison, build this table afterwards from the saved report and the ledger, matching agents to slices by
-their description; the orchestrator keeps only the model column during the build:
+their description; the orchestrator keeps only the model and effort columns of `master-sequence.md` during the
+build. Each agent's `.meta.json` has an `effort` field, which the report's `--json` prints per agent; check once
+that it shows the launch's level and not only the definition's before you rely on it.
 
 ```
-| Slice | Builder model | Calls | Peak ctx | Builder $ | Reviewer $ | Findings H/M/L accepted | Fix rounds | Changed lines |
-|---|---|---|---|---|---|---|---|---|
-| 4.1 | sonnet | 96 | 141k | 3.10 | 0.90 | 0/2/1 | 0 | +412 -120 |
-| 4.2 | opus | 118 | 188k | 9.80 | 2.40 | 1/1/0 | 1 | +655 -40 |
+| Slice | Builder model | Effort B/R | Calls | Peak ctx | Builder $ | Reviewer $ | Findings H/M/L accepted | Fix rounds | Changed lines |
+|---|---|---|---|---|---|---|---|---|---|
+| 4.1 | sonnet | medium/medium | 96 | 141k | 3.10 | 0.90 | 0/2/1 | 0 | +412 -120 |
+| 4.2 | opus | high/high | 118 | 188k | 9.80 | 2.40 | 1/1/0 | 1 | +655 -40 |
 ```
 
 `--json` gives each agent's `description`, so a brief whose description starts with the slice id ("Slice 4.2 gift
@@ -61,10 +63,13 @@ cards") makes the rows easy to match. Changed lines: `git diff --shortstat <befo
 2. **Quality next to cost.** Per slice: accepted review findings by severity, gate failures, fix rounds, and defects
    a later slice or the live check found. A run that is 50% cheaper and needs one more fix round per three slices may
    still win, but only the numbers say so.
-3. **Per role, then per lever.** Builder cost per slice (with the model fixed and with it changed), reviewer cost per
-   review, orchestrator mean context and calls per slice, tool output's share of reads. That tells which rule earned
-   the saving and which did nothing.
-4. **Small samples honestly.** With a handful of slices, show every slice, not only a mean, and name what else
+3. **Per role, then per lever.** Builder cost per slice (with model and effort fixed, and with each changed),
+   reviewer cost per review, orchestrator mean context and calls per slice, tool output's share of reads. That tells
+   which rule earned the saving and which did nothing.
+4. **Parallel against one builder at a time:** wall time per landed slice next to tokens per landed slice, and the
+   orchestrator's calls per slice. The claim to test is shorter wall time at no more tokens; nothing has measured it
+   yet.
+5. **Small samples honestly.** With a handful of slices, show every slice, not only a mean, and name what else
    changed: slice kinds, model versions, a machine that crashed, a review that ran twice. Say what the data cannot
    show.
-5. **The same prices.** Run both reports with the same script version and price table.
+6. **The same prices.** Run both reports with the same script version and price table.
