@@ -15,10 +15,11 @@ plans/
   storefront-diff-list.md     changes the storefront repository needs (one file per repository you may not edit)
   checkout/
     request.md                the user's request, verbatim
+    cards.md                  the feature cards the user approved: does, does not, done when
     plan.md                   the plan builders follow, numbered sections
     decisions.md              answers and rulings
   dashboard/
-    request.md, plan.md, decisions.md
+    request.md, cards.md, plan.md, decisions.md
 ```
 
 ## master-sequence.md

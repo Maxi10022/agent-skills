@@ -62,7 +62,8 @@ Reviewers run beside the next builders because they only read. **Accepted fixes 
 
 Review and fix feed each other until something outside them says "enough" ([finishing.md](references/finishing.md)):
 
-- **Feature cards** (does, does not, done when), approved by the user before building. What is not on it is not built.
+- **Feature cards** (`cards.md`: does, does not, done when). The orchestrator drafts them when it plans, without being
+  told to; no builder starts before the user has approved them. What is not on a card is not built.
 - **The builder stops when the card is met.** A finding is fixed only when it breaks a "Done when" line, or normal use
   can lose data, open a hole or crash; the rest is a known limit. One review, one fix round.
 - **Full gates run in a script, outside any agent:** waiting past the cache lifetime pays for the whole context again.
@@ -129,6 +130,7 @@ when they hold the user's decisions). Update them after every hand-back, before 
 | File | Why it exists |
 |---|---|
 | `request.md` | the user's words verbatim; summaries paraphrase, and a paraphrase drifts |
+| `cards.md` | the feature cards; its first line says `State: draft` or `State: approved <date>` |
 | `plan-*.md` | what builders follow, with numbered sections so a brief can point instead of paste |
 | `master-sequence.md` | the ordered slices with the paths each owns, the slices it depends on, its model and effort, and a status column (landed commits, tests, review outcome) |
 | `decisions.md` | the user's answers and every ruling on every review, so no question is asked twice and no fix is lost |
@@ -166,10 +168,10 @@ strongest one and took 20% of the bill.
   and carries the token rules (below) in its own instructions. **Effort stays out of it;** the launch sets it.
 - Standing rules are the ones that never change between slices: resource limits, commit rules, data safety,
   sandboxes, what is off limits, the report format.
-- **A brief carries only its slice and points, never pastes:** the goal, the plan sections with line hints, the order
-  of the parts, where the risk is, the user's open calls that touch it, what the app check must show, its effort,
-  its slot and owned paths, and the model when it differs from the definition.
-- A reviewer brief holds the range, the specs and rulings to check against, the builder's claims to verify, and a
+- **A brief carries only its slice and points, never pastes:** its feature card, the plan sections with line hints,
+  the order of the parts, where the risk is, the user's open calls that touch it, what the app check must show, its
+  effort, its slot and owned paths, and the model when it differs from the definition.
+- A reviewer brief holds the card, the range, the specs and rulings to check against, the builder's claims to verify, and a
   "look hardest at" list. **Never give a reviewer your conclusion:** it comes back confirmed.
 
 Definitions, the token rules block and every brief: [references/briefs.md](references/briefs.md).
@@ -216,7 +218,7 @@ A report is a claim. The orchestrator checks it with commands whose output is a 
    commits on the slice's branch. A builder that says "cleaned up" can have left a host running.
 2. **Verify one claim a decision rests on.** One grep often settles it. A finding ruled on unverified becomes a fix
    that does nothing.
-3. **Land it** in dependency order, from the main checkout ([references/parallel.md](references/parallel.md#landing)).
+3. **Gate it with the script, then land it** in dependency order ([parallel.md](references/parallel.md#landing)).
 4. **Update the ledger:** the slice's row with its model and effort, RESUME's latest state, the release checklist,
    facts for memory.
 5. **Rule with the bar** in `decisions.md`: a fix with the test that proves it, a known limit, or an owner call.
@@ -227,8 +229,8 @@ never poll its output or read its transcript. Every wake-up is a call at full co
 
 ## Owner calls without blocking
 
-Every human message in a run is wall time lost. In the measured run the only necessary ones were the start and one
-go to push.
+Every human message in a run is wall time lost. Only three are needed: the start, the approval of the feature cards
+(ask for it, never approve them yourself) and one go to push.
 
 - **Decide and record instead of asking,** whenever a safe default exists. A safe default is conservative and
   reversible: when an automatic action cannot be undone (closing a sale, deleting data), only the strongest signal
@@ -279,8 +281,7 @@ go to push.
 
 ## References
 
-- [references/finishing.md](references/finishing.md): feature cards, the bar for findings, the end of reviews, gates
-  outside agents. Read before planning, and when a build does not come to an end.
+- [references/finishing.md](references/finishing.md): feature cards and the end of reviews. Read before planning.
 - [references/ledger.md](references/ledger.md): formats of the ledger files, with examples. Read when you set up the
   ledger or a file grows hard to scan.
 - [references/briefs.md](references/briefs.md): agent definitions with the token rules block, the builder, reviewer,

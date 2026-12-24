@@ -92,8 +92,8 @@ leaves slots empty until it ends.
 
 ## Landing
 
-The builder rebases its branch on main before its end-of-slice suite, so the suite ran on what lands. The
-orchestrator lands each slice from the main checkout, in dependency order, and between independent slices in the
+The builder rebases its branch on main before it hands back, and the orchestrator runs the full gate script on that
+branch, so the gate ran on what lands. It lands each green slice from the main checkout, in dependency order, and between independent slices in the
 order they handed back.
 
 ```bash
@@ -110,10 +110,10 @@ rebase. Rebase in the builder's worktree, which is idle now; the command prints 
 git -C ../bookshop-D2 rebase -q main >/dev/null 2>&1 && echo clean || { git -C ../bookshop-D2 rebase --abort; echo conflict; }
 ```
 
-- **`clean`:** land with step 2 and mark the row "rebased at landing". Its suite ran before that rebase; the next
-  end-of-slice suite and the live smoke run on the combined state.
+- **`clean`:** land with step 2 and mark the row "rebased at landing". Its gate ran before that rebase; the next
+  slice's gate and the live smoke run on the combined state.
 - **`conflict`:** the rebase is aborted and the branch is as the builder left it. A continuation builder in the same
-  slot resolves it, reruns the chunks and hands back. Between slices whose owned paths are disjoint, a conflict also
+  slot resolves it and hands back, and the gate runs again. Between slices whose owned paths are disjoint, a conflict also
   means a builder edited outside its paths or the plan declared them wrongly: record which in `decisions.md` and fix
   the `Owns` column.
 - **`Your local changes ... would be overwritten`:** the user's work in progress touches the slice's files. Stop and

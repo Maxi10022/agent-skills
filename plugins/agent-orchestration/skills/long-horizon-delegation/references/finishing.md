@@ -44,6 +44,9 @@ Done when:
 Slices: D2, D3
 ```
 
+- **The orchestrator drafts the cards** when it plans, from the specification and the plan, and names the "(new)" cuts
+  in its question. For an unattended run, draft them for every phase while the user is still there. A phase whose cards
+  are drafts waits; the others go on, and `STATE` becomes `owner` only when nothing else is left.
 - **"Does not" is the part that saves work.** List what a user could expect or a builder could add. Mark with "(new)"
   what neither the specification nor the plan had decided, so that the user knows which lines to read.
 - **"Done when" holds three to six checks,** each a named test or something seen in the running app. "Works reliably" is
