@@ -219,8 +219,7 @@ A report is a claim. The orchestrator checks it with commands whose output is a 
 2. **Verify one claim a decision rests on.** One grep often settles it. A finding ruled on unverified becomes a fix
    that does nothing.
 3. **Gate it with the script, then land it** in dependency order ([parallel.md](references/parallel.md#landing)).
-4. **Update the ledger:** the slice's row with its model and effort, RESUME's latest state, the release checklist,
-   facts for memory.
+4. **Update the ledger:** the slice's row with model and effort, RESUME, the release checklist, facts for memory.
 5. **Rule with the bar** in `decisions.md`: a fix with the test that proves it, a known limit, or an owner call.
 6. **Launch the next wave** (one reviewer per landed slice, builders up to the cap) in one message.
 
