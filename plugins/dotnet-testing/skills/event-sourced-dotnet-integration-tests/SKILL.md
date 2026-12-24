@@ -15,7 +15,7 @@ Most of what goes wrong is timing: a test reads before the daemon caught up, wai
 or receives another test's leftovers. This skill describes a fixture topology and a test base that make the waits
 explicit, and lists the flake root causes a large suite turned up.
 
-Assumed stack: .NET 10, Marten 9 and Wolverine 6 (JasperFx), Alba 8, Testcontainers.PostgreSql 4, xUnit v3
+Assumed stack: .NET 10 or 11, Marten 9 and Wolverine 6 (JasperFx), Alba 8, Testcontainers.PostgreSql 4, xUnit v3
 (assembly fixtures, `TestContext.Current`), FluentAssertions 7, NSubstitute. Check member names against your versions
 before copying a template. Snippets with domain names (Webhook, SecretStore, notification hubs) are examples from a
 production codebase and illustrate the pattern only.
@@ -185,7 +185,7 @@ The full list, with symptom, cause and fix for each entry, is in
 ## Running and finishing
 
 - **Fast loops** run the built test dll with xUnit v3 filters:
-  `dotnet bin/Debug/net10.0/YourApp.Tests.dll -class 'YourApp.Tests.Webhooks.*'`.
+  `dotnet bin/Debug/<tfm>/YourApp.Tests.dll -class 'YourApp.Tests.Webhooks.*'`.
 - **`xunit.runner.json`** sets `"longRunningTestSeconds": 60`, so a hang names its test. Wrap runs in
   `timeout 300`: a slice that normally takes a minute and runs past five is a deadlock, not slowness.
 - **Containers.** Testcontainers' containers can be invisible to a sandboxed shell's `docker ps`. Check fixture state

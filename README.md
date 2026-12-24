@@ -39,9 +39,9 @@ use a fictional domain (webhooks, customers, share links).
 | [blazor-bunit-page-tests](plugins/dotnet-testing/skills/blazor-bunit-page-tests/SKILL.md) | the bUnit setup order, rendering pages with their layout pieces, DOM-based waits, held tasks for confirm dialogs, stubbed message buses for failure paths | writing or fixing bUnit tests for Blazor pages and components, alone or against a real host |
 | [test-data-catalog](plugins/dotnet-testing/skills/test-data-catalog/SKILL.md) | `TestValue<T>` with Default/Updated/Invalid variants, per-test data from a Bogus faker seeded by the test's identity, one parameterless builder per command or event | adding or cleaning up test data and builders, or chasing values that change between reads or runs |
 
-The skills assume .NET 10 / C# 14, xUnit v3 and FluentAssertions 7. The integration and page skills add Marten 9,
-Wolverine 6, Alba 8, Testcontainers 4 and bUnit 2. Each skill says what to change for other versions or test
-frameworks.
+The skills assume .NET 10 or 11 with C# 14 or later, xUnit v3 and FluentAssertions 7. The integration
+and page skills add Marten 9, Wolverine 6, Alba 8, Testcontainers 4 and bUnit 2. Each skill says what to change for
+other versions or test frameworks.
 
 ### git-workflow
 
