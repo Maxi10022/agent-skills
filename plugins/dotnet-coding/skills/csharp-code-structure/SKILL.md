@@ -18,9 +18,9 @@ read off code the maintainer wrote by hand and off the maintainer's rework of ag
 - [references/convention-tests.md](references/convention-tests.md): the rules "Enforce what a pattern can check"
   names, as tests with the exemption ratchet. Read it when you add them to a project.
 
-Assumed: C# 14, .NET 10 and 120 columns. **The project's own rules win.** Before you start, read its `AGENTS.md`
-or `CLAUDE.md`, `.editorconfig` and convention tests, check the points in "Where projects differ" below, and name
-every conflict you settle in the project's favor in your reply.
+Assumed: C# 14 or later, .NET 10 or 11, 120 columns. **The project's own rules win.** Before you start, read its
+`AGENTS.md` or `CLAUDE.md`, `.editorconfig` and convention tests, check the points in "Where projects differ" below,
+and name every conflict you settle in the project's favor in your reply.
 
 ## The shape of a member
 
