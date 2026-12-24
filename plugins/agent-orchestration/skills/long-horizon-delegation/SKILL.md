@@ -20,8 +20,7 @@ The method comes from two runs of real builds. The first (about 40 slices, 430 c
 and the ledger; every review round found real defects. The second measured tokens: the same build before and after
 the token rules, 37.0M tokens per landed slice before and 12.5M after, the orchestrator's mean context down from 368k
 to 98k, no loss in review findings. Its one big loss was a human pasting each restart, which is why restarts now run
-through a loop. Every number in this skill comes from those runs, which used one builder at a time and, in the token
-run, effort pinned in each agent definition; parallel builders and effort per launch came later and are unmeasured.
+through a loop. The numbers here come from those runs, with one builder at a time; finishing.md adds a third build.
 [references/lessons.md](references/lessons.md) lists what went wrong and the rule each mistake produced. File
 locations, keys and commands per harness: [references/harnesses.md](references/harnesses.md).
 
@@ -40,30 +39,38 @@ agents directly.
 |---|---|---|---|
 | Orchestrator | plans, briefs, verifies hand-backs, lands slices, rules on findings, keeps the ledger | builds, or reads code, diffs or logs | strongest |
 | Builder | one slice in its own worktree: code, tests, app check, commits, a short report | edits paths its slice does not own, or the shared ledger | mid; strongest for security, concurrency, stored data shapes, protocols, migrations |
-| Reviewer | reads one landed range cold, ranks findings with failure scenarios | edits, builds or runs anything | mid; strongest for hard slices |
+| Reviewer | reads one landed range cold, once, and reports what passes the bar | edits, builds or runs anything | mid; strongest for hard slices |
 | Sweeper, searcher | an exact mechanical recipe; locations as `path:line` | decides anything | small |
 
 In Claude terms the tiers are Opus, Sonnet and Haiku. A mid-tier builder costs about half per token; a mid-tier
 review cost 30% of a strong one and missed nothing a later strong review found.
 
 **Escalate only the defect.** When a review finds a high-severity defect, a strong-model fix gets that item and its
-test; the other accepted items go to the next mid-tier builder that owns their paths. One strong fix run that took
-a whole 30-item batch for one one-line defect used a quarter of all builder tokens.
+test, a mid-tier builder the rest. One strong run given a 30-item batch used a quarter of all builder tokens.
 
 The loop, one wave after another:
 
 ```
 builders of a wave ──► hand-backs ──► verify, land in dependency order ──┬──► one reviewer per landed slice
 (independent slices, up to the cap)                                      └──► builders of the next wave, beside them
-reviewers' findings ──► rulings in decisions.md ──► accepted fixes go first into the next slice that owns their paths
+reviewers' findings ──► the bar ──► one fix batch per slice, or a known limit
 ```
 
-Reviewers run beside the next builders because they only read. **Accepted fixes come first** in the slice that
-takes them, so defects never pile up behind new features. With a cap of 1 this is the measured one-builder loop.
+Reviewers run beside the next builders because they only read. **Accepted fixes come before new slices.**
+
+## When a feature is finished
+
+Review and fix feed each other until something outside them says "enough" ([finishing.md](references/finishing.md)):
+
+- **Feature cards** (does, does not, done when), approved by the user before building. What is not on it is not built.
+- **The builder stops when the card is met.** A finding is fixed only when it breaks a "Done when" line, or normal use
+  can lose data, open a hole or crash; the rest is a known limit. One review, one fix round.
+- **Full gates run in a script, outside any agent:** waiting past the cache lifetime pays for the whole context again.
+- **At most three open slices;** nothing new starts while a finished one waits to land.
 
 ## Parallel builders
 
-Several builders may run at once when their slices are independent. Both measured runs used one, so this is unmeasured.
+Several builders may run at once when their slices are independent. They save time, not tokens.
 
 - **Isolation per builder:** its own worktree and branch, its own test database or containers, its own ports, all
   from a numbered slot the brief names. Builders in one working tree interleave commits; a shared database lets one
@@ -76,12 +83,10 @@ Several builders may run at once when their slices are independent. Both measure
 - **A fixed cap:** the lowest of free memory over memory per builder, cores over cores per builder, and 3, computed
   once at setup and written into `RESUME.md`. The hard cap is there because a wave waits for its slowest slice,
   conflicts at landing grow with every slice in flight, and the orchestrator reads every hand-back.
-- **Landing:** the builder rebases on main, runs its end-of-slice suite and hands back. The orchestrator lands slices
-  in dependency order with commands whose output is a few lines: a count of files outside the owned paths, a
-  fast-forward merge, a rebase that prints `clean` or `conflict`. **A conflict goes back to a builder,** never to the
-  orchestrator, because resolving it means reading code.
-- **Reviews:** one read-only reviewer per landed slice, beside the builders still running. Accepted fixes go first
-  into the next slice that owns their paths, so no fix edits a running builder's paths from outside.
+- **Landing:** the builder rebases on main, runs the tests its slice touches and hands back. The orchestrator runs the
+  full gate as a script and lands slices in dependency order with commands whose output is a few lines: a count of files
+  outside the owned paths, a fast-forward merge, a rebase that prints `clean` or `conflict`. **A conflict goes back to a
+  builder,** never to the orchestrator, because resolving it means reading code.
 - **Ledger:** only the orchestrator writes the shared files. Builders write only `reports/<slice>.md` and
   `progress/<slice>.md`: when two agents write one file, the later write loses the earlier one's change.
 - **The cost:** parallel runs cut wall time, not tokens. Every builder processes what it would alone, rebases and
@@ -148,8 +153,6 @@ Formats and examples: [references/ledger.md](references/ledger.md).
   two slices.
 - **Give each slice its kind** (mechanical, feature, risky), **the paths it owns and the slices it depends on.** The
   kind decides its effort; the paths and dependencies decide what may run beside it.
-- Fold review fixes into the front of the next slice that owns their paths instead of separate fix slices; each fix
-  batch is reviewed by the reviewer of the slice it rode in.
 - End with a live smoke test against the real sandboxes of every external service, then the release handover.
 
 ## Agent definitions and briefs
@@ -203,8 +206,6 @@ at call 20 of 200 is read again 180 times. These rules go into every worker defi
   rerunning.
 - **No long inline scripts;** a script used twice goes in a file. **No re-reading** of the brief, a file just edited,
   or output already seen.
-- **Affected tests while working,** the full suite at the end. A long wait also expires the prompt cache, and the
-  next call writes the whole context again.
 
 ## After every hand-back
 
@@ -218,8 +219,7 @@ A report is a claim. The orchestrator checks it with commands whose output is a 
 3. **Land it** in dependency order, from the main checkout ([references/parallel.md](references/parallel.md#landing)).
 4. **Update the ledger:** the slice's row with its model and effort, RESUME's latest state, the release checklist,
    facts for memory.
-5. **Rule on the findings** in `decisions.md`: accept with the fix, the test that proves it and the slice that owns
-   its paths, reject with the reason, or take an owner call's safe default and list it.
+5. **Rule with the bar** in `decisions.md`: a fix with the test that proves it, a known limit, or an owner call.
 6. **Launch the next wave** (one reviewer per landed slice, builders up to the cap) in one message.
 
 A notification that an agent "is waiting on its own background work" means it is not done. Wait for its report;
@@ -275,12 +275,12 @@ go to push.
 3. **Memory:** the facts the builders verified (library behaviour, service quirks), not the history.
 4. **Leave the repository ready for the next run:** agent definitions and scripts committed.
 5. **Measure, if a comparison is wanted,** once and outside the build: [scripts/usage_report.py](scripts/usage_report.py)
-   reads a finished run's Claude Code transcripts and prints tokens by bucket and agent type, the orchestrator's
-   context, and where tool output came from. Accounting inside the build cost the orchestrator 9% of its tokens
-   in the measured run, and its figures drifted. Method: [references/measuring.md](references/measuring.md).
+   reads a finished run's Claude Code transcripts; method in [references/measuring.md](references/measuring.md).
 
 ## References
 
+- [references/finishing.md](references/finishing.md): feature cards, the bar for findings, the end of reviews, gates
+  outside agents. Read before planning, and when a build does not come to an end.
 - [references/ledger.md](references/ledger.md): formats of the ledger files, with examples. Read when you set up the
   ledger or a file grows hard to scan.
 - [references/briefs.md](references/briefs.md): agent definitions with the token rules block, the builder, reviewer,

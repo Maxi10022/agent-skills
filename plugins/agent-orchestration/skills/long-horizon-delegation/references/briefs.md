@@ -26,12 +26,15 @@ working beside you in other worktrees.
 1. Work only in the worktree and slot the brief names: start every shell command with `cd <worktree> &&`, and use
    the slot's ports, database and container names. Change only the paths the brief says the slice owns; when the
    slice needs a change anywhere else, leave it and say so in the report.
-2. Review fixes first: when the orchestrator sends accepted fixes (a section of a decisions.md), do them at your
+2. The feature card the brief names is the contract, and wins over the plan. When the "Done when" lines of your slice
+   are green, stop: no hardening, no second pass. What you noticed goes into the report, at most five lines.
+   Review fixes first: when the orchestrator sends accepted fixes (a section of a decisions.md), do them at your
    next clean commit point, before continuing, and include them in your test run and report.
 3. Read the specs the brief names, the code you touch and the project's instruction files.
 4. Build in small green steps, each committed on its own. While iterating, run only the affected tests.
-5. At the end, rebase on main (`git rebase main`), then run the whole suite as chunks, one after another, so the
-   suite runs on what will land.
+5. At the end, rebase on main (`git rebase main`), then run the build, the format check and the test classes your slice
+   touches. The full suite is not yours: a script runs it outside any agent, since a long wait makes you pay for your
+   whole context again.
 6. Check it in the real app when anything visible or external changed: your slot's database copy, check host and
    headless browser; assert through the DOM at desktop and phone width.
 7. Stop your slot's hosts and containers, report, then stop.
@@ -74,15 +77,20 @@ model: sonnet
 Read only: git log/show/diff, grep, reading files. Never build, run tests, start anything or write anything.
 Check the builder's claims yourself ("nothing else calls it" is a hypothesis until you grep).
 
-Always look at: production data safety; new writers on existing streams or tables (raced writes, lost updates);
+Your question is whether the feature card is met safely, not whether the code could be better. Report a finding only
+when it breaks a "Done when" line, or when normal use can reach data loss, a security or privacy hole, or a crash.
+Everything else is a known limit: at most five, one line each. What "Does not" leaves out is no finding. No finding is a
+good result: never fill the list. "Check of a fix" in the brief means that fix's diff alone.
+
+Where to look: production data safety; new writers on existing streams or tables (raced writes, lost updates);
 trust boundaries (malformed query values, missing keys, values the server should own); UI state across awaits and
 live updates for rows outside the current filter; tests that would pass with the feature broken.
 
 <the token rules block, without the lines on committing and progress files>
 
-Report in your final message: numbered findings, most severe first, each in at most three lines with severity,
-file:line, a concrete failing scenario and the smallest fix; owner calls marked as such; then what you checked and
-found fine, in one line.
+Report in your final message: numbered findings, most severe first, each in at most three lines with the line of the
+card or the kind of harm, file:line, a concrete failing scenario and the smallest fix, or "No findings"; known limits;
+owner calls marked as such; then what you checked and found fine, in one line.
 ```
 
 A sweeper (an exact mechanical recipe) gets `model: haiku`, `maxTurns: 150` and the token rules; its effort, low,
@@ -108,10 +116,10 @@ Every call re-reads your whole context, so what you read and print is paid for o
   full log to a file and search it instead of rerunning.
 - Don't re-read the brief's sections once read, a file you just edited, or output you already have.
 - A script you run twice goes in a file; no long heredocs.
-- Run the tests the slice affects while you work; the full suite once, at the end.
+- Run only the tests the slice affects; the full suite is the gate script's.
 - Count your tool calls. Past 120, or when the slice is bigger than the brief says, and the slice is not finished:
-  commit what is green, write <ledger>/progress/<slice>.md (done, next, open points, the files that matter with line
-  ranges) and hand back. A finished slice writes no progress file.
+  commit what is green, write <ledger>/progress/<slice>.md (the open "Done when" lines, done, next, open points, the
+  files that matter with line ranges) and hand back. A finished slice writes no progress file.
 - Your final message is at most 15 lines; the full report goes to <ledger>/reports/<slice>.md.
 ```
 
@@ -119,7 +127,8 @@ Every call re-reads your whole context, so what you read and print is paid for o
 
 ```
 D2 done | slice/D2 rebased on 1c2b3a4 | 6 commits a1b2c3d..e4f5a6b | outside owned paths: none
-Tests: 9 chunks, 1,262 passed, 0 failed, peak 14 GB (slot 2)
+Done when: 1 and 2 green, 3 seen at 1400 and 390 px
+Tests: build and format clean, 4 classes, 86 passed, 0 failed, peak 6 GB (slot 2)
 App check: a redeemed card's balance drops in a second tab; dashboard "Gift cards outstanding" moves (1400/390 px)
 New: event GiftCardRedeemed, setting GiftCards:MaxPerOrder (default 1)
 Deviations: none | Owner calls: gift cards cannot pay shipping (default, D9 open)
@@ -135,6 +144,8 @@ You are the builder for slice D2 "gift cards at checkout". Effort: medium (featu
 Slot 2: worktree ../bookshop-D2 on branch slice/D2, ports 5120-5129, database bookshop_test_2, compose project
 bookshop-s2, memory scope 20G. You own src/GiftCards/, src/Checkout/GiftCard, src/Dashboard/Tiles/GiftCards and
 tests/GiftCards/. C3 (partial refunds, slot 1) runs beside you and owns src/Payments/ and src/Orders/.
+
+Card: plans/checkout/cards.md "Gift cards at checkout"; this slice proves its "Done when" lines 1 to 3.
 
 ## What to build, in this order
 0. Accepted review fixes first: they arrive by message while you work.
@@ -169,9 +180,9 @@ its own; the other accepted items go to the next mid-tier builder that owns thei
 ## Reviewer brief
 
 ```markdown
-Review the landed range 9f8e7d6..1c2b3a4 on main (`git log --oneline 9f8e7d6..1c2b3a4`), slice D1 dashboard v1
-(six commits). Effort: medium (feature slice). Spec: plans/dashboard/plan.md §2. The builder notes that the revenue
-tile has no test for refunds because the test host cannot refund: check that claim.
+Review the landed range 9f8e7d6..1c2b3a4 on main (`git log --oneline 9f8e7d6..1c2b3a4`), slice D1 dashboard v1 (six
+commits). Effort: medium (feature slice). Card: plans/dashboard/cards.md "Overview". Spec: plans/dashboard/plan.md §2.
+The builder notes that the revenue tile has no test for refunds because the test host cannot refund: check that claim.
 
 Look hardest at:
 - Every number against the list it links to: same predicate, same period boundaries in the shop's time zone.
@@ -185,7 +196,7 @@ Look hardest at:
 Accepted review fixes for C2 (1a2b3c4..5d6e7f8): they touch only src/Payments/ and src/Orders/, which your slice
 owns. Do them at your next clean commit point, before continuing C3. Rulings: plans/checkout/decisions.md, section
 "C2 review (ruled 2026-03-04)". Items 1 and 2 accepted, 3 rejected, 4 an owner call. Most important is 1: a raced
-append would drop a payment. Include them in your end chunks and report.
+append would drop a payment. Include their tests in your run and report.
 ```
 
 A fix whose paths no running builder owns goes into the brief of the next slice that owns them, never to a builder

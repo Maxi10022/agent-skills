@@ -32,7 +32,14 @@ set up the rules for a new project: most rules in the briefs exist because of on
 
 ## Reviews
 
-Every review round found at least one real defect, including rounds where the builder's report looked clean:
+- **Reviews never ended.** Reviewers ranked from high to low, so there was always a low one; nearly all were accepted,
+  and each fix batch got a review of its own. One chain ran four rounds, and the last three found nothing high. Rule: a
+  bar for findings, one review and one fix round ([finishing.md](finishing.md)).
+- **Builders perfected features nobody had bounded.** The plan said what to build and never what to leave out. Rule:
+  feature cards with "Does not" and "Done when", approved by the user before building.
+
+First reviews of a slice are worth their price: each found at least one real defect, including those where the builder's
+report looked clean:
 
 - A handler that had been the only writer of a stream gained a second writer; a save racing the new one would have
   failed and discarded the user's edits. Rule for reviewers: look for new writers on existing streams or tables.
@@ -65,6 +72,9 @@ Every review round found at least one real defect, including rounds where the bu
 - **Restarts waited for the user to paste a prompt;** a quarter of one run's wall time went idle that way. Rule: the
   orchestrator ends its own session and writes `STATE`; an outer loop starts the next.
 
+- **A stop left about a hundred worktrees open,** each with work that had to be read before it could be kept. Rule: at
+  most three open slices, and nothing new while a finished one waits to land.
+
 ## Tokens
 
 - **One orchestrator session for a whole build** reached 666k context; every call re-read it. Rule: one phase per
@@ -79,6 +89,9 @@ Every review round found at least one real defect, including rounds where the bu
   is never left to a default either.
 - **One high-severity finding sent a 30-item fix batch to the strongest model,** a quarter of all builder tokens.
   Rule: escalate only the defect.
+- **Agents waited for full test runs inside their own context.** Past the cache lifetime every wait wrote the whole
+  context again: about 40% of the usage of a build with many lanes. Rule: a script runs the full gate, and only a red
+  result goes to an agent, a fresh one.
 - **The orchestrator kept usage figures during the build:** 9% of its tokens, and the figures drifted. Rule: measure
   once, after the build.
 
