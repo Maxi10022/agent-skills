@@ -970,6 +970,8 @@ public class RealtimeTrackedConversationSession : TrackedConversationSession
 
 ### `Chats/ValueObjects/*.cs` and the stored conversation
 
+The XML docs these records need are left out here; [xml-docs.md](xml-docs.md) shows them.
+
 ```csharp
 public record ProviderModel(Guid Id, string Model);
 

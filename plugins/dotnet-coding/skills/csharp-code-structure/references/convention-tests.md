@@ -15,6 +15,9 @@ names a failure shows.
 | A line over 120 columns | any line longer than the limit; in a Razor file only its directives and its `@code` block count |
 | `#region` | `^\s*#(end)?region\b` |
 | A comment block | two consecutive `//` lines (not `///`) |
+| A `<summary>` with text beside its tags | `^\s*///.*(<summary>\s*\S\|\S\s*</summary>)`: the opening and the closing tag stand alone |
+| Markdown in XML docs | a backtick in a `///` line; code is `<c>` or `<see cref>` |
+| XML docs on a `private` or `internal` member | a `///` block whose next line that is no attribute starts with that modifier |
 | More than one top-level type per file, or a file not named after its type | a type declaration in the first column whose name differs from the file name up to its first dot; a nested type is indented and doesn't count |
 | Namespace differs from the folder | the file-scoped `namespace` against `<RootNamespace>` plus the file's folders |
 | `Program.cs` over 15 lines | the host's composition root stays a list of calls |

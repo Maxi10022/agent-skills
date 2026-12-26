@@ -1,6 +1,6 @@
 ---
 name: csharp-code-structure
-description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, a predicate, a private or static method, a local function, an extension block or a type of its own, naming, where a type lives (feature folders, one type per file, namespace = folder), member order, the comment policy and the convention tests that hold them. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper or type goes, or sweep a file to one style, even if the user only says "clean this up". Not for tests (csharp-test-formatting covers them), algorithms or architecture choices.
+description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, a predicate, a private or static method, a local function, an extension block or a type of its own, naming, where a type lives (feature folders, one type per file, namespace = folder), member order, comments, XML docs and the convention tests that hold them. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper or type goes, or sweep code or its XML docs to one style, even if the user only says "clean this up". Not for tests (csharp-test-formatting covers them), algorithms or architecture choices.
 ---
 
 # C# code structure
@@ -237,11 +237,10 @@ A type earns its place by owning a rule, not by its size:
 - **One top-level type per file, named after it, in a namespace equal to its folder path** (file-scoped). The project
   names its exceptions; the usual ones are a command and its static handler, a value object and its `extension`
   block, a document and its projection, a decorator and its builder hook.
-- **A feature is a folder named for the concept** that registers itself in its own `Add<Feature>()`, never in a
-  central configuration, and holds its services and, once a kind has
-  three or more files, a subfolder per kind: `Commands/`, `Endpoints/`, `Events/`, `Projections/`, `ValueObjects/`,
-  `Options/`. A feature under about six files keeps them all in its root; a type two features use moves to `Common/`.
-  Its pages and components sit under `Components/<Feature>/`, never inside the domain folder.
+- **A feature is a folder named for the concept** that registers itself in its own `Add<Feature>()`, never in a central
+  configuration. It holds its services and, once a kind has three or more files, a subfolder per kind: `Commands/`,
+  `Endpoints/`, `Events/`, `Projections/`, `ValueObjects/`, `Options/`. Under about six files they stay in its root;
+  a type two features use moves to `Common/`. Pages and components sit under `Components/<Feature>/`, never in here.
 - **Tests mirror the production folders**; what several areas share sits in `Testing/` (`Assertions/`, `Bases/`,
   `Conventions/`, `Fakes/`), a feature's own helpers in `<Feature>/Support/`.
 - **A method over 60 lines or a class over 300 is split along its concepts**, into the steps and types above.
@@ -261,22 +260,23 @@ A type earns its place by owning a rule, not by its size:
   commented statements get a blank line between them. In a configuration block a short label of a setting's purpose
   is enough (`// Support correlation IDs`).
 - **Never a section comment, history, or the call restated.** A block that needs a heading needs a name.
-- **A public member's `<summary>` is one sentence of its contract**, including the edge a caller must know ("never
-  throwing", "throws an `ObjectDisposedException` once the lease is disposed").
+- **A `<summary>` keeps its tags on lines of their own**, never `/// <summary>Text.</summary>`. Between them stands one
+  sentence of a public member's contract, including the edge a caller must know ("never throwing").
+- **A type that carries data (projection, command, event, value object) is documented whole**, every `<param>` too.
+  Before you write or sweep XML docs, read [references/xml-docs.md](references/xml-docs.md): what gets them, wording.
 
 ## Where projects differ
 
 Check each against the project before writing; the exemplars took one side, the project may take the other:
 
 - the column limit (120 here; some projects use 100), `sealed`, and records or classes for settings and documents;
-- which XML doc tags a public member needs (a summary only, or every `param`, `typeparam`, `returns`);
 - extension blocks everywhere, or classic `this` methods for `IServiceCollection` and builder hooks;
 - whether every chained builder call starts its own line, even a single one (`WithChatOptions()` /
   `.WithModel("fast")`), which overrides the two one-line exceptions under "Pipelines";
 - house idioms: file-scoped namespaces, records for value types and options, no `sealed`, expression bodies, braceless
   one-line guards, `is null`, collection expressions and C# 14 `extension` blocks win over the generic skills that say
   to seal classes or write `this` extension methods;
-- the token name, the summary's line shape, and marker comments for known limits (`shortcut: ...`).
+- the token name, whether internal types get XML docs, and marker comments for known limits (`shortcut: ...`).
 
 ## Enforce what a pattern can check
 
