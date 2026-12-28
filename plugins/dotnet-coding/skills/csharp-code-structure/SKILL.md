@@ -1,6 +1,6 @@
 ---
 name: csharp-code-structure
-description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, a predicate, a private or static method, a local function, an extension block or a type of its own, naming, where a type lives (feature folders, one type per file, namespace = folder), member order, comments, XML docs and the convention tests that hold them. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper or type goes, or sweep code or its XML docs to one style, even if the user only says "clean this up". Not for tests (csharp-test-formatting covers them), algorithms or architecture choices.
+description: How production C# reads when its maintainer writes it by hand - where lines break (after `(`, `=>`, `=` or `??`, pipelines one call per line, ternaries, booleans and switch arms that don't fit), how a member is shaped (public members as named steps, guards first, fetch-or-throw helpers), when to extract a named local, a predicate, a private or static method, a local function, an extension block or a type of its own, naming, where a type lives (feature folders, one type per file, namespace = folder), member order, comments, XML docs and the convention tests that hold them. Use this whenever you write or change non-test C# code, review a diff for structure, split a long method or class, decide where a helper or type goes, or sweep code or its XML docs to one style, even if the user only says "clean this up". Not for tests (csharp-test-formatting covers them), slices, projects and dependencies (dotnet-app-structure) or algorithms.
 ---
 
 # C# code structure
@@ -187,9 +187,9 @@ Take the first rung that fits:
    a member of that type (`endTime.ToUtc()`, not `ToUtc(endTime)`). A value derived from an input becomes a property
    on the input instead of a local in every handler.
 7. **An extension block** for behavior on a type you don't own or want to keep plain: a library interface
-   (`IMailService.ReleaseClientAsync`), a query session, store options, a stored record
-   (`StoredConversation.AggregatedUsage`). Extensions of your own type sit in that type's file; extensions of a
-   library type get `<Type>Extensions.cs`.
+   (`IMailService.ReleaseClientAsync`), a query session, a stored record (`StoredConversation.AggregatedUsage`).
+   Extensions of your own type sit in that type's file, those of a library type in `<Type>Extensions.cs`. Setup is not
+   behavior: `IServiceCollection`, `StoreOptions` and builders take plain `this` methods, one level less to read.
 8. **One shared home** when a helper, literal or computation appears twice: one `CreateError` for the failed
    response and the failed stream; two sibling files' helper moves to the folder they share.
 9. **A generic overload over `typeof`**: `IndexEvent<T>()`, not `IndexEvent(typeof(T))`.
@@ -234,13 +234,13 @@ A type earns its place by owning a rule, not by its size:
 
 ## Folders, files and namespaces
 
-- **One top-level type per file, named after it, in a namespace equal to its folder path** (file-scoped). The project
-  names its exceptions; the usual ones are a command and its static handler, a value object and its `extension`
-  block, a document and its projection, a decorator and its builder hook.
+- **A file is named after its type, in a namespace equal to its folder path** (file-scoped). A second top-level type
+  may stay beside it when its name starts with the file's name: a small validator under its model, a value object's
+  `extension` block. Any other gets its own file; the project names further exceptions, such as a command's handler.
 - **A feature is a folder named for the concept** that registers itself in its own `Add<Feature>()`, never in a central
-  configuration. It holds its services and, once a kind has three or more files, a subfolder per kind: `Commands/`,
-  `Endpoints/`, `Events/`, `Projections/`, `ValueObjects/`, `Options/`. Under about six files they stay in its root;
-  a type two features use moves to `Common/`. Pages and components sit under `Components/<Feature>/`, never in here.
+  configuration. Its root holds that configuration and the contracts others call; the rest goes into folders by kind
+  (`Endpoints/`, `Events/`, `Options/`) or topic from the start. A type two features use stays with its owner. The
+  skill `dotnet-app-structure` has the whole layout.
 - **Tests mirror the production folders**; what several areas share sits in `Testing/` (`Assertions/`, `Bases/`,
   `Conventions/`, `Fakes/`), a feature's own helpers in `<Feature>/Support/`.
 - **A method over 60 lines or a class over 300 is split along its concepts**, into the steps and types above.
@@ -270,20 +270,19 @@ A type earns its place by owning a rule, not by its size:
 Check each against the project before writing; the exemplars took one side, the project may take the other:
 
 - the column limit (120 here; some projects use 100), `sealed`, and records or classes for settings and documents;
-- extension blocks everywhere, or classic `this` methods for `IServiceCollection` and builder hooks;
 - whether every chained builder call starts its own line, even a single one (`WithChatOptions()` /
   `.WithModel("fast")`), which overrides the two one-line exceptions under "Pipelines";
 - house idioms: file-scoped namespaces, records for value types and options, no `sealed`, expression bodies, braceless
-  one-line guards, `is null`, collection expressions and C# 14 `extension` blocks win over the generic skills that say
-  to seal classes or write `this` extension methods;
+  one-line guards, `is null`, collection expressions and C# 14 `extension` blocks (setup code aside) win over the
+  generic skills that say to seal classes or write `this` extension methods;
 - the token name, whether internal types get XML docs, and marker comments for known limits (`shortcut: ...`).
 
 ## Enforce what a pattern can check
 
-Lines past the limit, `#region`, comment blocks, a type outside its own file and a namespace that differs from its
-folder: convention tests with an exemption ratchet hold them
+Lines past the limit, `#region`, comment blocks, a misplaced type and a namespace that differs from its folder:
+convention tests with an exemption ratchet hold them
 ([references/convention-tests.md](references/convention-tests.md)). They hold three rules stated only there:
-`Program.cs` within 15 lines, so the composition root reads as a list of calls; no static method taking a service
+`Program.cs` within 20 lines, so the composition root reads as a list of calls; no static method taking a service
 (`ILogger`, `TimeProvider`, …), so it comes through a constructor a test can fill; and at most four parameters besides
 a `CancellationToken`, since a record or options type names the rest. The rest, a nested `await` and initializer
 braces included, needs a reader: review a diff with this file and the closest exemplar open, and report each deviation

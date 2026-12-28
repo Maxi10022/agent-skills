@@ -1028,8 +1028,7 @@ public static class StoredConversationExtensions
 - **Return the configured function.** `CreateClientAsync` decides the SDK once per provider and returns
   `Func<string, IChatClient>`, so the per-model call is a plain invocation.
 - **A decorator, plugged in next to it.** `TrackedChatClient` is a `DelegatingChatClient`, and the builder hook that
-  plugs it in lives in the same file. The project's own extension style decides the hook's form; a project that
-  requires `extension` blocks writes it as one.
+  plugs it in lives in the same file. The hook is setup, so it is a plain `this` method, not an `extension` block.
 - **Builders and formatters are static.** `CachedRequest`, `CreateError`, `CreateFailureResponse`, `MoveNextAsync`,
   `InvokeAllTasks` and `ConfigureFunctionInvocation` build or adapt something from their arguments alone and say so
   by being static. Instance helpers that happen to read no state (`GetChatExecutionContext`, `IsNotableUpdate`) were
@@ -1230,18 +1229,16 @@ public abstract class SearchProjection<TDocument, TSource> : ISearchProjection
 ```csharp
 public static class SearchProjectionConfiguration
 {
-    extension(StoreOptions options)
+    public static void AddSearchProjection<TProjection>(this StoreOptions options, IServiceProvider sp)
+        where TProjection : ISearchProjection, new()
     {
-        public void AddSearchProjection<TProjection>(IServiceProvider sp) where TProjection : ISearchProjection, new()
+        var projection = new TProjection
         {
-            var projection = new TProjection
-            {
-                EmbeddingProvider = sp.GetRequiredService<IEmbeddingProvider>()
-            };
+            EmbeddingProvider = sp.GetRequiredService<IEmbeddingProvider>()
+        };
 
-            options.Projections.Add(projection, ProjectionLifecycle.Async);
-            TProjection.Configure(options, projection.EmbeddingProvider.Dimensions);
-        }
+        options.Projections.Add(projection, ProjectionLifecycle.Async);
+        TProjection.Configure(options, projection.EmbeddingProvider.Dimensions);
     }
 }
 
@@ -1405,8 +1402,7 @@ public class BookSearchProjection : SearchProjection<BookSearch, Book>
   registers its events in its constructor (`IndexEvent<T>()`, `DeleteEvent<T>()`) and answers two abstract hooks. A
   new searchable aggregate is a dozen declarative lines.
 - **Configuration through a `static abstract` member.** `ISearchProjection.Configure` lets the registration call
-  `TProjection.Configure(...)` without an instance, and the registration itself is an extension block on
-  `StoreOptions`.
+  `TProjection.Configure(...)` without an instance, and the registration itself is a `this` method on `StoreOptions`.
 - **The public entry point is four steps.** `ApplyAsync` guards, maps, deletes, updates. Below it comes the step
   with the most work, `UpdateSearchDocumentsAsync`, followed by its own helpers, then the small helpers
   (`HasVectorTextChanged`, `DeleteSearchDocuments`, `GetRelevantMaps`, `MapEventTypesToStreams`).

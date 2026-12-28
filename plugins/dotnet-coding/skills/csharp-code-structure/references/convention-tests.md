@@ -18,9 +18,9 @@ names a failure shows.
 | A `<summary>` with text beside its tags | `^\s*///.*(<summary>\s*\S\|\S\s*</summary>)`: the opening and the closing tag stand alone |
 | Markdown in XML docs | a backtick in a `///` line; code is `<c>` or `<see cref>` |
 | XML docs on a `private` or `internal` member | a `///` block whose next line that is no attribute starts with that modifier |
-| More than one top-level type per file, or a file not named after its type | a type declaration in the first column whose name differs from the file name up to its first dot; a nested type is indented and doesn't count |
+| A type in a file not named after it | a type declaration in the first column whose name is not the file name up to its first dot; beside that type, others whose names start with it are fine (`IssueKeyValidator` in `IssueKey.cs`); a nested type is indented and doesn't count |
 | Namespace differs from the folder | the file-scoped `namespace` against `<RootNamespace>` plus the file's folders |
-| `Program.cs` over 15 lines | the host's composition root stays a list of calls |
+| `Program.cs` over 20 lines | the host's composition root stays a list of calls |
 | A static method taking a service (`IDocumentSession`, `HttpClient`, `TimeProvider`, `ILogger`) | a `static` signature with such a parameter, outside the project's allowed kinds (extension blocks, handlers) |
 | A method of more than four parameters | counted without a `CancellationToken`; a record or options type takes the rest |
 
