@@ -33,6 +33,13 @@
       "description": "Long builds with sub-agents: an orchestrator that never builds, parallel builders on independent slices in their own worktrees, a read-only reviewer per landed slice, effort looked up per launch, a ledger of plain files that outlives context summaries and pauses, and unattended, token-lean runs on any harness",
       "category": "development",
       "tags": ["agents", "sub-agents", "orchestration", "delegation", "code-review", "long-running", "tokens", "cost"]
+    },
+    {
+      "name": "writing",
+      "source": "./plugins/writing",
+      "description": "Text in a repository that people and agents want to read: concise READMEs, docs, agent instructions and config comments, and cutting bloated docs down",
+      "category": "development",
+      "tags": ["documentation", "writing", "readme", "agents-md", "claude-md"]
     }
   ]
 }

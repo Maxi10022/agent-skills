@@ -82,6 +82,17 @@ keys, headless commands and an outer loop for Claude Code, Codex and OpenCode. I
 transcript format and needs only Python 3.10; it was checked against a hand-built fixture and the 61 transcripts of
 the 16-hour build.
 
+### writing
+
+One skill for the text in a repository. It comes out of a project whose docs an agent-run build had filled with 199,000
+words of plans, reports and review notes, and which now needs a tenth of that.
+
+| Skill | What it teaches | Reach for it when |
+|---|---|---|
+| [concise-docs](plugins/writing/skills/concise-docs/SKILL.md) | what deserves to be written at all, one home per fact, one entry point per reader, the point first in plain sentences, no filler, history or label on everything, and how to cut bloated docs without losing facts | writing or shortening a README, a docs page, a `CLAUDE.md` or a config comment, or when docs are too long or sound like AI |
+
+It is not benchmarked yet.
+
 ## Install
 
 Pick one way per agent. Installing the same skill twice, say as a plugin and as a copied folder, gives the agent two
@@ -97,6 +108,7 @@ In a Claude Code session:
 /plugin install dotnet-testing@maxi10022
 /plugin install git-workflow@maxi10022
 /plugin install agent-orchestration@maxi10022
+/plugin install writing@maxi10022
 ```
 
 The first line registers this repository as a plugin marketplace named `maxi10022`; the others install plugins
