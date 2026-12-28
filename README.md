@@ -17,15 +17,18 @@ Codex, or copy single skills into any other agent.
 
 ### dotnet-coding
 
-One skill for writing .NET production code. It comes out of implementations the maintainer wrote by hand and of the
-maintainer's rework of agent-written code; its examples use the same fictional catalog domain (customers, books).
+Three skills for writing .NET production code. They come out of implementations the maintainer wrote by hand, of the
+maintainer's rework of agent-written code and of restructuring a real application; their examples use the same fictional
+catalog domain (customers, books).
 
 | Skill | What it teaches | Reach for it when |
 |---|---|---|
 | [csharp-code-structure](plugins/dotnet-coding/skills/csharp-code-structure/SKILL.md) | public members as named steps, where lines break (after `(`, `=>`, `=`, `??`, a wrapped parameter list on one line, pipelines one call per line), when a condition, a step or a closure becomes a predicate, a method, a local function, an extension block or a type of its own, where a type lives (feature folders, one type per file, namespace = folder), member order, the comment policy, XML docs (their shape, what gets them, types that carry data documented whole), the convention tests that hold them | writing or changing non-test C# code, reviewing a diff for structure, splitting a long method or class, or sweeping code or its XML docs to one style |
+| [dotnet-env-configuration](plugins/dotnet-coding/skills/dotnet-env-configuration/SKILL.md) | short variable names (`SEARCH_MAX_RESULTS` for `Search:MaxResults`) by one rule instead of aliases, names that fit it, options classes checked at start, precedence, what the binder does with odd values, `.env.example` and Docker Compose, a test that keeps code and `.env.example` in step | making an app configurable through `.env` or environment variables, adding or renaming settings, or chasing a setting that is ignored in the container |
 
-The skill assumes .NET 10 or 11 with C# 14 or later. Its three exemplars use MailKit, Marten and
-Microsoft.Extensions.AI, but the rules hold for any library.
+The skills assume .NET 10 or 11 with C# 14 or later. The three exemplars of `csharp-code-structure` use MailKit, Marten
+and Microsoft.Extensions.AI, but the rules hold for any library. The templates of the other two were compiled and run on
+.NET 11 with xUnit v3 and FluentValidation 12, the variant for .NET 10 on .NET 10.
 
 ### dotnet-testing
 
@@ -200,7 +203,7 @@ runs with the skills met 86–100% of the expected outcomes and runs without the
 
 The other three tasks were solved almost as well without a skill, so they say little either way.
 
-`csharp-code-structure` is not benchmarked yet; the figures above cover the testing skills.
+The `dotnet-coding` skills are not benchmarked yet; the figures above cover the testing skills.
 
 ## Repository layout
 

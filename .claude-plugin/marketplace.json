@@ -9,9 +9,9 @@
     {
       "name": "dotnet-coding",
       "source": "./plugins/dotnet-coding",
-      "description": "Writing .NET production code: how C# is shaped, wrapped, extracted and commented when its maintainer writes it by hand",
+      "description": "Writing .NET production code: how C# reads when its maintainer writes it by hand, how an app is laid out in slices, and configuration through environment variables",
       "category": "development",
-      "tags": ["dotnet", "csharp", "code-style", "refactoring", "formatting"]
+      "tags": ["dotnet", "csharp", "code-style", "refactoring", "formatting", "architecture", "vertical-slices", "configuration"]
     },
     {
       "name": "dotnet-testing",

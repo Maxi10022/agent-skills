@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dotnet-coding",
-  "version": "1.2.0",
-  "description": "Writing .NET production code: how C# is shaped, wrapped, extracted and commented when its maintainer writes it by hand",
+  "version": "1.3.0",
+  "description": "Writing .NET production code: how C# reads when its maintainer writes it by hand, how an app is laid out in slices, and configuration through environment variables",
   "author": {
     "name": "Maxi10022",
     "url": "https://github.com/Maxi10022"
@@ -10,5 +10,5 @@
   "homepage": "https://github.com/Maxi10022/agent-skills",
   "repository": "https://github.com/Maxi10022/agent-skills",
   "license": "MIT",
-  "keywords": ["dotnet", "csharp", "code-style", "refactoring", "formatting"]
+  "keywords": ["dotnet", "csharp", "code-style", "refactoring", "formatting", "architecture", "vertical-slices", "configuration"]
 }
