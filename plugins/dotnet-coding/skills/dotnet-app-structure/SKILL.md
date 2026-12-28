@@ -150,13 +150,10 @@ They sound reasonable, so they come back. Each one was built, or planned in deta
 | Strictly one type per file | tore small validators from their model | a second type may stay if its name starts with the file's name |
 | Plans, reports and screenshots in `docs/` | agents read them as the truth, long after | one entry file, and traps beside the code |
 
-## What agents need to find
+## Writing it down
 
-- **One entry file** (`CLAUDE.md` or `AGENTS.md`): which task needs which document, how to build and test, where things
-  go. Not a second architecture document.
-- **A short trap note beside the code** for what bites there and what to do instead. Remove it when the code no longer
-  bites.
-- **Decisions as a table**, decision and reason, one row each. A settled question loses its row.
+The layout and its rules go into the project's `CLAUDE.md` or `AGENTS.md`, traps into a short note beside the code. The
+skill `concise-docs` says how.
 
 ## Before you finish
 
