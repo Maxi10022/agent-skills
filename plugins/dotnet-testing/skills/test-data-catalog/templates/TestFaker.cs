@@ -10,11 +10,11 @@ public static class TestFaker
 
     private const uint FnvPrime = 16777619;
 
-    // Seeded from the running test's identity, so a test draws the same values on every run
+    // Never UniqueID: it hashes the test assembly's path, so every checkout folder would draw its own values
     public static Faker ForCurrentTest() =>
         new()
         {
-            Random = new Randomizer(Seed(TestContext.Current.Test?.UniqueID ?? ""))
+            Random = new Randomizer(Seed(TestContext.Current.Test?.TestDisplayName ?? ""))
         };
 
     // string.GetHashCode differs between processes, FNV-1a gives a test the same seed on every run and machine
