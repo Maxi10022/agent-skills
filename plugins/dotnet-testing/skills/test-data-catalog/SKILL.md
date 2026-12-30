@@ -121,7 +121,7 @@ What each choice protects against:
 
 ## Seeding from the test's identity
 
-`TestFaker.ForCurrentTest()` seeds a `Faker` from the running test's unique id:
+`TestFaker.ForCurrentTest()` seeds a `Faker` from the running test's display name:
 
 - Values differ per test, which exposes tests that only pass because of one particular constant.
 - Values repeat on every run and machine, so a failure reproduces.
@@ -136,7 +136,11 @@ Notes:
 - Values that do not come from the faker, such as `Guid.CreateVersion7()` for ids, are unique but not reproducible.
   That is fine for ids.
 - The identity source depends on the framework:
-  - **xUnit v3:** `TestContext.Current.Test?.UniqueID`, which differs per theory row.
+  - **xUnit v3:** `TestContext.Current.Test?.TestDisplayName`, by default class, method and theory arguments. Never
+    `UniqueID`: it hashes the test assembly's path, so another checkout folder draws other values. Two limits
+    of the display name, checked with xunit.v3 4.0.3: long arguments are cut, so rows that differ only after the cut
+    draw the same values; and `1.5` reads `1,5` under a German culture, so theories with fractional numbers need
+    `"culture": "invariant"` in `xunit.runner.json` to repeat on every machine.
   - **NUnit:** `TestContext.CurrentContext.Test.ID` or `FullName`.
   - **MSTest:** `TestContext.FullyQualifiedTestClassName + "." + TestContext.TestName`.
   - **xUnit v2:** there is no ambient test context, so pass a name into the base or move to v3.
